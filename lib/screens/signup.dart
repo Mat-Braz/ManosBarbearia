@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+class SignUpScreen extends StatefulWidget {
+  const SignUpScreen({super.key});
 
   @override
-  State<SignInScreen> createState() => _SignInScreenState();
+  State<SignUpScreen> createState() => _SignUpScreenState();
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+class _SignUpScreenState extends State<SignUpScreen> {
   static const Color _gold = Color(0xFFD4AF37);
 
   final _formKey = GlobalKey<FormState>();
@@ -22,9 +22,9 @@ class _SignInScreenState extends State<SignInScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cadastro validado com sucesso.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Usuário Cadastrado!')));
   }
 
   String? _requiredField(String? value, String fieldName) {
@@ -37,9 +37,13 @@ class _SignInScreenState extends State<SignInScreen> {
 
   String? _validateEmail(String? value) {
     final requiredError = _requiredField(value, 'e-mail');
-    if (requiredError != null) return requiredError;
+
+    if (requiredError != null) {
+      return requiredError;
+    }
 
     final email = value!.trim();
+
     final emailRegex = RegExp(r'^[\w\.-]+@[\w\.-]+\.[a-zA-Z]{2,}$');
 
     if (!emailRegex.hasMatch(email)) {
@@ -51,7 +55,10 @@ class _SignInScreenState extends State<SignInScreen> {
 
   String? _validatePhone(String? value) {
     final requiredError = _requiredField(value, 'telefone');
-    if (requiredError != null) return requiredError;
+
+    if (requiredError != null) {
+      return requiredError;
+    }
 
     final digits = value!.replaceAll(RegExp(r'\D'), '');
 
@@ -71,56 +78,74 @@ class _SignInScreenState extends State<SignInScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Image.asset('assets/ManosBarbearia.png', width: 200),
-                    const SizedBox(height: 6),
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 0.68,
+                        child: Image.asset(
+                          'assets/ManosBarbearia.png',
+                          width: 220,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 60),
                     const Text(
                       'Criar conta',
                       style: TextStyle(
                         color: _gold,
-                        fontSize: 30,
+                        fontSize: 32,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    _SignInTextField(
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Preencha todos os campos para criar sua conta',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SignUpTextField(
                       label: 'Nome completo',
                       icon: Icons.person_outline,
                       validator: (value) => _requiredField(value, 'nome'),
                     ),
-                    const SizedBox(height: 18),
-                    _SignInTextField(
+                    const SizedBox(height: 20),
+                    _SignUpTextField(
                       label: 'E-mail',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                       validator: _validateEmail,
                     ),
-                    const SizedBox(height: 18),
-                    _SignInTextField(
+                    const SizedBox(height: 20),
+                    _SignUpTextField(
                       label: 'Telefone',
                       icon: Icons.phone_outlined,
                       keyboardType: TextInputType.phone,
                       validator: _validatePhone,
                     ),
-                    const SizedBox(height: 18),
-                    _SignInTextField(
+                    const SizedBox(height: 20),
+                    _SignUpTextField(
                       label: 'Senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
                       controller: _passwordController,
                       validator: (value) => _requiredField(value, 'senha'),
                     ),
-                    const SizedBox(height: 18),
-                    _SignInTextField(
+                    const SizedBox(height: 20),
+                    _SignUpTextField(
                       label: 'Confirmar senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
@@ -130,7 +155,9 @@ class _SignInScreenState extends State<SignInScreen> {
                           'confirmação de senha',
                         );
 
-                        if (requiredError != null) return requiredError;
+                        if (requiredError != null) {
+                          return requiredError;
+                        }
 
                         if (value != _passwordController.text) {
                           return 'As senhas não conferem';
@@ -148,6 +175,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _gold,
                           foregroundColor: Colors.black,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -161,7 +189,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text(
@@ -169,6 +197,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         style: TextStyle(color: _gold),
                       ),
                     ),
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -180,8 +209,8 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 }
 
-class _SignInTextField extends StatelessWidget {
-  const _SignInTextField({
+class _SignUpTextField extends StatefulWidget {
+  const _SignUpTextField({
     required this.label,
     required this.icon,
     required this.validator,
@@ -189,8 +218,6 @@ class _SignInTextField extends StatelessWidget {
     this.keyboardType,
     this.obscureText = false,
   });
-
-  static const Color _gold = Color(0xFFD4AF37);
 
   final String label;
   final IconData icon;
@@ -200,26 +227,70 @@ class _SignInTextField extends StatelessWidget {
   final String? Function(String?) validator;
 
   @override
+  State<_SignUpTextField> createState() => _SignUpTextFieldState();
+}
+
+class _SignUpTextFieldState extends State<_SignUpTextField> {
+  static const Color _gold = Color(0xFFD4AF37);
+
+  late bool _isObscured;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _isObscured = widget.obscureText;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
+      controller: widget.controller,
+      keyboardType: widget.keyboardType,
+
+      // Alterna entre senha escondida e visível
+      obscureText: _isObscured,
+
       style: const TextStyle(color: Colors.white),
-      validator: validator,
+
+      validator: widget.validator,
+
       decoration: InputDecoration(
-        labelText: label,
+        labelText: widget.label,
+
         labelStyle: const TextStyle(color: Colors.white70),
-        prefixIcon: Icon(icon, color: _gold),
+
+        prefixIcon: Icon(widget.icon, color: _gold),
+
+        // Mostra o olho apenas nos campos de senha
+        suffixIcon: widget.obscureText
+            ? IconButton(
+                onPressed: () {
+                  setState(() {
+                    _isObscured = !_isObscured;
+                  });
+                },
+                icon: Icon(
+                  _isObscured
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: _gold,
+                ),
+              )
+            : null,
+
         enabledBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Colors.white54),
         ),
+
         focusedBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: _gold, width: 2),
         ),
+
         errorBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Colors.redAccent),
         ),
+
         focusedErrorBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Colors.redAccent, width: 2),
         ),

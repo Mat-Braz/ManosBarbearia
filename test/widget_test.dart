@@ -8,23 +8,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:manosbarbearia/main.dart';
+import 'package:manosbarbearia/screens/login.dart';
+import 'package:manosbarbearia/screens/signup.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('LoginScreen renders elements and toggles password visibility', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Bem-vindo'), findsOneWidget);
+    expect(
+      find.text('Acesse sua conta para agendar seu horário'),
+      findsOneWidget,
+    );
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(find.text('Não possui uma conta?'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    // Verifica presença do ícone de visibilidade de senha
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_off_outlined));
     await tester.pump();
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('SignUpScreen renders elements and inputs', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+
+    expect(find.text('Criar conta'), findsOneWidget);
+    expect(
+      find.text('Preencha todos os campos para criar sua conta'),
+      findsOneWidget,
+    );
+    expect(find.text('Cadastrar'), findsOneWidget);
+    expect(find.text('Já possui uma conta? Entrar'), findsOneWidget);
   });
 }

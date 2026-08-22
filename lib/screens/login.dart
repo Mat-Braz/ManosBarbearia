@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'signin.dart';
+import 'signup.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -47,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _openSignIn() {
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => const SignInScreen()));
+    ).push(MaterialPageRoute(builder: (context) => const SignUpScreen()));
   }
 
   void _forgotPassword() {
@@ -63,18 +63,26 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+          child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Image.asset('assets/ManosBarbearia.png', width: 220),
-                    const SizedBox(height: 8),
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 0.68,
+                        child: Image.asset(
+                          'assets/ManosBarbearia.png',
+                          width: 220,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 60),
                     const Text(
                       'Bem-vindo',
                       style: TextStyle(
@@ -89,21 +97,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70, fontSize: 15),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _LoginTextField(
                       label: 'E-mail',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
                       validator: _validateEmail,
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
                     _LoginTextField(
                       label: 'Senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
                       validator: (value) => _requiredField(value, 'senha'),
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 28),
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -125,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     TextButton(
                       onPressed: _openSignIn,
                       child: const Text(
@@ -151,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LoginTextField extends StatelessWidget {
+class _LoginTextField extends StatefulWidget {
   const _LoginTextField({
     required this.label,
     required this.icon,
@@ -160,8 +168,6 @@ class _LoginTextField extends StatelessWidget {
     this.obscureText = false,
   });
 
-  static const Color _gold = Color(0xFFD4AF37);
-
   final String label;
   final IconData icon;
   final TextInputType? keyboardType;
@@ -169,16 +175,46 @@ class _LoginTextField extends StatelessWidget {
   final String? Function(String?) validator;
 
   @override
+  State<_LoginTextField> createState() => _LoginTextFieldState();
+}
+
+class _LoginTextFieldState extends State<_LoginTextField> {
+  static const Color _gold = Color(0xFFD4AF37);
+
+  late bool _isObscured;
+
+  @override
+  void initState() {
+    super.initState();
+    _isObscured = widget.obscureText;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextFormField(
-      keyboardType: keyboardType,
-      obscureText: obscureText,
+      keyboardType: widget.keyboardType,
+      obscureText: _isObscured,
       style: const TextStyle(color: Colors.white),
-      validator: validator,
+      validator: widget.validator,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: widget.label,
         labelStyle: const TextStyle(color: Colors.white70),
-        prefixIcon: Icon(icon, color: _gold),
+        prefixIcon: Icon(widget.icon, color: _gold),
+        suffixIcon: widget.obscureText
+            ? IconButton(
+                onPressed: () {
+                  setState(() {
+                    _isObscured = !_isObscured;
+                  });
+                },
+                icon: Icon(
+                  _isObscured
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: _gold,
+                ),
+              )
+            : null,
         enabledBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Colors.white54),
         ),
