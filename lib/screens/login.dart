@@ -1,5 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'dashboard_user.dart';
 import 'signup.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -10,16 +12,93 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const Color _gold = Color(0xFFD4AF37);
+  static const Color _gold = Color(0xFFE19827);
 
   final _formKey = GlobalKey<FormState>();
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  // 1. Controllers e variável de estado declarados
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Login validado com sucesso.')),
-    );
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      // 2. Navegação ajustada para o Dashboard/Home
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      String message;
+
+      switch (e.code) {
+        case 'invalid-credential':
+          message = 'E-mail ou senha incorretos.';
+          break;
+        case 'user-not-found':
+          message = 'Usuário não encontrado.';
+          break;
+        case 'wrong-password':
+          message = 'Senha incorreta.';
+          break;
+        case 'invalid-email':
+          message = 'E-mail inválido.';
+          break;
+        case 'user-disabled':
+          message = 'Esta conta foi desativada.';
+          break;
+        case 'too-many-requests':
+          message = 'Muitas tentativas. Tente novamente mais tarde.';
+          break;
+        case 'network-request-failed':
+          message = 'Verifique sua conexão com a internet.';
+          break;
+        default:
+          message = 'Não foi possível realizar o login.';
+      }
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   String? _requiredField(String? value, String fieldName) {
@@ -44,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _openSignIn() {
+  void _openSignUp() {
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (context) => const SignUpScreen()));
@@ -99,6 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     _LoginTextField(
+                      controller: _emailController, // <-- Vinculado
                       label: 'E-mail',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
@@ -106,6 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
                     _LoginTextField(
+                      controller: _passwordController, // <-- Vinculado
                       label: 'Senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
@@ -116,26 +197,36 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
-                        onPressed: _submit,
+                        onPressed: _isLoading ? null : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _gold,
                           foregroundColor: Colors.black,
+                          disabledBackgroundColor: _gold.withValues(alpha: 0.5),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        child: const Text(
-                          'Entrar',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.black,
+                                ),
+                              )
+                            : const Text(
+                                'Entrar',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextButton(
-                      onPressed: _openSignIn,
+                      onPressed: _openSignUp,
                       child: const Text(
                         'Não possui uma conta?',
                         style: TextStyle(color: _gold),
@@ -164,12 +255,14 @@ class _LoginTextField extends StatefulWidget {
     required this.label,
     required this.icon,
     required this.validator,
+    this.controller, // <-- Adicionado ao construtor
     this.keyboardType,
     this.obscureText = false,
   });
 
   final String label;
   final IconData icon;
+  final TextEditingController? controller; // <-- Declarado
   final TextInputType? keyboardType;
   final bool obscureText;
   final String? Function(String?) validator;
@@ -179,7 +272,7 @@ class _LoginTextField extends StatefulWidget {
 }
 
 class _LoginTextFieldState extends State<_LoginTextField> {
-  static const Color _gold = Color(0xFFD4AF37);
+  static const Color _gold = Color(0xFFE19827);
 
   late bool _isObscured;
 
@@ -192,6 +285,7 @@ class _LoginTextFieldState extends State<_LoginTextField> {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      controller: widget.controller, // <-- Passado ao TextFormField
       keyboardType: widget.keyboardType,
       obscureText: _isObscured,
       style: const TextStyle(color: Colors.white),

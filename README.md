@@ -1,27 +1,42 @@
 # Manos Barbearia
 
-Aplicativo Flutter para uma barbearia, com splash screen, login e cadastro de usuário.
+Aplicativo Flutter para barbearia, com splash screen, login, cadastro de usuário com Firebase (Authentication e Firestore) e painel do usuário (Dashboard).
 
 ## Funcionalidades atuais
 
-- Splash screen com fundo preto e logo centralizada (tempo de exibição: 3 segundos).
-- Tela de login com e-mail, senha com alternância de visibilidade (mostrar/ocultar), botão de entrar e links para cadastro e recuperação de senha.
-- Tela de cadastro com nome completo, e-mail, telefone, senha e confirmação de senha com alternância de visibilidade.
-- Validação de campos obrigatórios com mensagens em português.
-- Validação de formato de e-mail.
-- Validação de telefone (10 ou 11 dígitos, com nono dígito obrigatório para celulares).
-- Validação de igualdade entre senha e confirmação de senha.
-- Identidade visual padronizada em preto e dourado (`#D4AF37`), com proporções e espaçamentos uniformes entre as telas de login e cadastro.
+- **Splash Screen**: Fundo preto e logo centralizada com transição automática após 3 segundos.
+- **Autenticação com Firebase**:
+  - **Login**: Autenticação com e-mail e senha via Firebase Auth, feedback de erros contextualizado e redirecionamento para o Dashboard (`HomeScreen`).
+  - **Cadastro**: Criação de conta no Firebase Auth e persistência dos dados do usuário (`name`, `phone`, `email`, `createdAt`) no Cloud Firestore (`users`).
+- **Dashboard do Usuário (`HomeScreen`)**:
+  - Visual *dark & gold* com fundo preto e detalhes na cor dourada/âmbar (`#E19827`).
+  - Top bar com a logo oficial e menu de opções.
+  - Saudação personalizada ao usuário.
+  - Grid de serviços em inglês (*Hair Washing*, *Classic Shaving*, *Hair Care*, *Beard Trimming*) com cards em estilo *glassmorphism* (fundo escuro semi-transparente e efeito de desfoque/blur).
+- **Validações de Formulário**:
+  - Campos obrigatórios com mensagens claras em português.
+  - Validação de formato de e-mail.
+  - Validação de telefone (10 ou 11 dígitos com 9º dígito obrigatório para celulares).
+  - Validação de igualdade entre senha e confirmação de senha.
+  - Alternância de visibilidade de senha (mostrar/ocultar).
+- **Identidade Visual**:
+  - Paleta em preto (`Colors.black`) e dourado/âmbar oficial da marca (`#E19827`).
+  - Proporções e espaçamentos uniformes e responsivos.
 
-## Estrutura principal
+## Estrutura do projeto
 
 ```text
 lib/
   main.dart
+  model/
+    user_model.dart
   screens/
     splashscreen.dart
     login.dart
     signup.dart
+    dashboard_user.dart
+  services/
+    user_service.dart
 test/
   widget_test.dart
 assets/
@@ -30,18 +45,22 @@ assets/
 
 ## Fluxo do aplicativo
 
-1. O app inicia em `lib/main.dart`.
-2. A primeira tela exibida é `SplashScreen`.
-3. A splash fica visível por 3 segundos.
-4. Após esse tempo, o usuário é direcionado para `LoginScreen`.
-5. O link `Não possui uma conta?` abre `SignUpScreen`.
-6. O link `Já possui uma conta? Entrar` na tela de cadastro retorna para a tela de login via `Navigator.pop()`.
+1. `main.dart` inicializa os bindings do Flutter e o Firebase, iniciando a aplicação pela `SplashScreen`.
+2. A `SplashScreen` é exibida por 3 segundos e redireciona para a `LoginScreen`.
+3. Na `LoginScreen`:
+   - O link **Não possui uma conta?** abre a `SignUpScreen`.
+   - O link **Esqueci minha senha** exibe aviso de recuperação.
+   - O botão **Entrar** autentica no Firebase e direciona para a `HomeScreen` (`dashboard_user.dart`).
+4. Na `SignUpScreen`:
+   - O botão **Cadastrar** valida os campos, cria o usuário no Firebase Auth e salva no Firestore.
+   - O link **Já possui uma conta? Entrar** retorna para o login via `Navigator.pop()`.
 
 ## Requisitos
 
-- Flutter instalado.
-- Dart compatível com o SDK definido em `pubspec.yaml`.
-- Navegador Chrome, Android Emulator ou outro dispositivo suportado pelo Flutter.
+- Flutter SDK (compatível com `sdk: ^3.12.2`).
+- Dart SDK.
+- Navegador Chrome, Emulador Android/iOS ou dispositivo físico conectado.
+- Projeto configurado no Firebase (Authentication com provedor E-mail/Senha e Cloud Firestore).
 
 ## Comandos úteis
 
@@ -51,25 +70,25 @@ Instalar dependências:
 flutter pub get
 ```
 
-Rodar no Chrome:
+Executar no Chrome:
 
 ```bash
 flutter run -d chrome
 ```
 
-Rodar testes automatizados:
+Executar testes automatizados:
 
 ```bash
 flutter test
 ```
 
-Rodar análise estática:
+Executar análise estática:
 
 ```bash
 flutter analyze
 ```
 
-Formatar arquivos Dart:
+Formatar código Dart:
 
 ```bash
 dart format lib test
@@ -77,14 +96,10 @@ dart format lib test
 
 ## Assets
 
-A logo usada nas telas está em:
+A logo oficial da barbearia está localizada em:
 
 ```text
 assets/ManosBarbearia.png
 ```
 
-Ela já está registrada no `pubspec.yaml` em `flutter.assets`.
-
-## Observações
-
-No momento, login, cadastro e recuperação de senha validam os campos na interface, mas ainda não possuem integração com backend, banco de dados ou autenticação real.
+Registrada no `pubspec.yaml` sob a chave `flutter.assets`.
