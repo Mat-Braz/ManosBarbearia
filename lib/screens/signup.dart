@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../model/user_model.dart';
 import '../services/user_service.dart';
 
@@ -23,9 +25,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Instância do seu serviço (caso não utilize injeção de dependência/Provider)
-  late final UserService _userService;
+  // Máscara com limite fixo para telefone brasileiro
+  final _phoneMaskFormatter = MaskTextInputFormatter(
+    mask: '(##) #####-####',
+    filter: {"#": RegExp(r'[0-9]')},
+    type: MaskAutoCompletionType.lazy,
+  );
 
+  late final UserService _userService;
   bool _isLoading = false;
 
   @override
@@ -140,6 +147,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return null;
   }
 
+  String? _validateName(String? value) {
+    final requiredError = _requiredField(value, 'nome');
+    if (requiredError != null) return requiredError;
+
+    if (value!.trim().length < 3) {
+      return 'O nome deve ter pelo menos 3 caracteres';
+    }
+    return null;
+  }
+
   String? _validateEmail(String? value) {
     final requiredError = _requiredField(value, 'e-mail');
     if (requiredError != null) return requiredError;
@@ -160,7 +177,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final digits = value!.replaceAll(RegExp(r'\D'), '');
 
     if (digits.length < 10 || digits.length > 11) {
-      return 'Digite um telefone válido';
+      return 'Digite um telefone válido com DDD';
     }
 
     if (digits.length == 11 && digits[2] != '9') {
@@ -203,52 +220,73 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Preencha todos os campos para criar sua conta',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white60,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
+
+                    // Nome completo (limite 50 caracteres, apenas letras e acentos)
                     _SignUpTextField(
                       controller: _nameController,
                       label: 'Nome completo',
                       icon: Icons.person_outline,
-                      validator: (value) => _requiredField(value, 'nome'),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(50),
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'[a-zA-ZÀ-ÿ\s]'),
+                        ),
+                      ],
+                      validator: _validateName,
                     ),
                     const SizedBox(height: 20),
+
+                    // E-mail (limite 60 caracteres, sem espaços)
                     _SignUpTextField(
                       controller: _emailController,
                       label: 'E-mail',
                       icon: Icons.email_outlined,
                       keyboardType: TextInputType.emailAddress,
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(60),
+                        FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                      ],
                       validator: _validateEmail,
                     ),
                     const SizedBox(height: 20),
+
+                    // Telefone (com máscara padrão brasileiro)
                     _SignUpTextField(
                       controller: _phoneController,
                       label: 'Telefone',
+                      hintText: '(00) 00000-0000',
                       icon: Icons.phone_outlined,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: [_phoneMaskFormatter],
                       validator: _validatePhone,
                     ),
                     const SizedBox(height: 20),
+
+                    // Senha (limite de 32 caracteres)
                     _SignUpTextField(
                       controller: _passwordController,
                       label: 'Senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
-                      validator: (value) => _requiredField(value, 'senha'),
+                      inputFormatters: [LengthLimitingTextInputFormatter(32)],
+                      validator: (value) {
+                        final requiredError = _requiredField(value, 'senha');
+                        if (requiredError != null) return requiredError;
+                        if (value!.length < 6) {
+                          return 'A senha deve ter no mínimo 6 caracteres';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 20),
+
+                    // Confirmar senha (limite de 32 caracteres)
                     _SignUpTextField(
                       label: 'Confirmar senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
+                      inputFormatters: [LengthLimitingTextInputFormatter(32)],
                       validator: (value) {
                         final requiredError = _requiredField(
                           value,
@@ -324,15 +362,19 @@ class _SignUpTextField extends StatefulWidget {
     required this.label,
     required this.icon,
     required this.validator,
+    this.hintText,
     this.controller,
     this.keyboardType,
+    this.inputFormatters,
     this.obscureText = false,
   });
 
   final String label;
+  final String? hintText;
   final IconData icon;
   final TextEditingController? controller;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final String? Function(String?) validator;
 
@@ -356,11 +398,14 @@ class _SignUpTextFieldState extends State<_SignUpTextField> {
     return TextFormField(
       controller: widget.controller,
       keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
       obscureText: _isObscured,
       style: const TextStyle(color: Colors.white),
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,
+        hintText: widget.hintText,
+        hintStyle: const TextStyle(color: Colors.white30),
         labelStyle: const TextStyle(color: Colors.white70),
         prefixIcon: Icon(widget.icon, color: _gold),
         suffixIcon: widget.obscureText
@@ -394,3 +439,4 @@ class _SignUpTextFieldState extends State<_SignUpTextField> {
     );
   }
 }
+

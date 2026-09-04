@@ -49,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // 2. Navegação ajustada para o Dashboard/Home
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const MainScreen()),
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {

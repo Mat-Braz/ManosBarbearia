@@ -80,7 +80,7 @@ void main() {
   testWidgets('HomeScreen renders black/gold UI and services in English', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
 
     expect(find.text('Olá,'), findsOneWidget);
     expect(find.text('Usuário'), findsOneWidget);
