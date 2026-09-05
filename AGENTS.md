@@ -17,8 +17,10 @@ Orientações para agentes e desenvolvedores que forem trabalhar neste projeto.
 - `lib/services/user_service.dart`: camada de serviço para autenticação no Firebase Auth e persistência de dados no Cloud Firestore (`users`).
 - `lib/screens/splashscreen.dart`: splash screen inicial com timer de 3 segundos.
 - `lib/screens/login.dart`: tela de login com Firebase Auth e redirecionamento para `HomeScreen`.
-- `lib/screens/signup.dart`: tela de cadastro de usuário integrado ao Firebase Auth e Cloud Firestore.
+- `lib/screens/signup.dart`: tela de cadastro de usuário integrada ao Firebase Auth e Cloud Firestore, com validação de senha forte e requisitos visuais exibidos no foco do campo.
 - `lib/screens/dashboard_user.dart`: dashboard principal do usuário (`HomeScreen`) com lista de serviços em inglês e cards com efeito blur (*glassmorphism*).
+- `lib/screens/profile.dart`: tela de perfil do usuário.
+- `lib/screens/updateprofile.dart`: tela de atualização de dados do perfil.
 - `test/widget_test.dart`: testes de interface, navegação e comportamento dos widgets.
 - `pubspec.yaml`: dependências, SDK e assets.
 
@@ -40,6 +42,8 @@ Orientações para agentes e desenvolvedores que forem trabalhar neste projeto.
 - Cards de serviços na dashboard: fundo escuro semi-transparente (`Color(0xFF0F0F0F).withValues(alpha: 0.75)`), `BackdropFilter` com blur suave (`ImageFilter.blur(sigmaX: 8, sigmaY: 8)`), bordas e ícones em `Color(0xFFE19827)`.
 - Espaçamento padrão: `60px` entre a logo e os títulos principais (*Bem-vindo* / *Criar conta*), `20px` entre campos de formulário e `28px` antes dos botões de ação principal.
 - Campos de senha: devem conter alternância de visibilidade (mostrar/ocultar senha) usando `IconButton` com `Icons.visibility_outlined` e `Icons.visibility_off_outlined`.
+- Campo de senha do cadastro: ao receber foco, deve exibir os requisitos de senha em português e atualizar o estado de cada requisito enquanto o usuário digita.
+- Bloco de requisitos de senha: manter fundo escuro, borda dourada translúcida e indicadores visuais claros para requisitos pendentes/concluídos.
 - Evitar desenhos ou imagens decorativas de fundo nas telas de login/cadastro.
 - Manter layout responsivo com `SingleChildScrollView(padding: EdgeInsets.symmetric(horizontal: 32, vertical: 16))` e largura máxima de `420` (`ConstrainedBox`).
 
@@ -49,6 +53,7 @@ Orientações para agentes e desenvolvedores que forem trabalhar neste projeto.
 - E-mail deve validar formato básico de e-mail.
 - Telefone deve aceitar 10 ou 11 dígitos após remover máscara/caracteres não numéricos.
 - Celular com 11 dígitos deve ter o terceiro dígito igual a `9`.
+- Senha de cadastro deve negar espaços e exigir: mínimo de 8 caracteres, pelo menos uma letra maiúscula, uma letra minúscula, um número e um caractere especial.
 - Confirmação de senha deve conferir igualdade com o campo senha.
 - Erros de autenticação e banco do Firebase (`FirebaseAuthException`, `FirebaseException`) devem ser capturados e exibidos via `SnackBar` com mensagens em português.
 
@@ -61,6 +66,8 @@ dart format lib test
 flutter test
 flutter analyze
 ```
+
+No Windows, `flutter test` com plugins pode exigir Developer Mode/suporte a symlinks. Se aparecer `Building with plugins requires symlink support`, habilite o Developer Mode nas configurações do sistema e rode os checks novamente.
 
 Para executar no Chrome:
 
