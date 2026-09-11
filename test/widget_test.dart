@@ -8,7 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:manosbarbearia/screens/dashboard_user.dart';
+import 'package:manosbarbearia/screens/home_user.dart';
 import 'package:manosbarbearia/screens/login.dart';
 import 'package:manosbarbearia/screens/signup.dart';
 

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
-import 'package:manosbarbearia/screens/updateprofile.dart';
+import 'package:manosbarbearia/screens/editar_usuario.dart';
 
 const Color brandYellow = Color(0xFFE19827);
 const Color fieldBgColor = Color(0xFF1C1C1E);

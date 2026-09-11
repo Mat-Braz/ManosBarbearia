@@ -24,6 +24,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordFocusNode = FocusNode();
 
   // Máscara com limite fixo para telefone brasileiro
   final _phoneMaskFormatter = MaskTextInputFormatter(
@@ -34,11 +35,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   late final UserService _userService;
   bool _isLoading = false;
+  bool _showPasswordRules = false;
 
   @override
   void initState() {
     super.initState();
     _userService = widget.userService ?? UserService();
+    _passwordFocusNode.addListener(_updatePasswordRulesVisibility);
+    _passwordController.addListener(_refreshPasswordRules);
   }
 
   @override
@@ -46,8 +50,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
-    _passwordController.dispose();
+    _passwordController
+      ..removeListener(_refreshPasswordRules)
+      ..dispose();
+    _passwordFocusNode
+      ..removeListener(_updatePasswordRulesVisibility)
+      ..dispose();
     super.dispose();
+  }
+
+  void _updatePasswordRulesVisibility() {
+    setState(() => _showPasswordRules = _passwordFocusNode.hasFocus);
+  }
+
+  void _refreshPasswordRules() {
+    if (_showPasswordRules) setState(() {});
   }
 
   void _submit() async {
@@ -187,6 +204,37 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return null;
   }
 
+  String? _validatePassword(String? value) {
+    final requiredError = _requiredField(value, 'senha');
+    if (requiredError != null) return requiredError;
+
+    final password = value!;
+    if (!_hasMinPasswordLength(password)) {
+      return 'A senha deve ter no mínimo 8 caracteres';
+    }
+    if (!_hasPasswordUppercase(password)) {
+      return 'A senha deve conter pelo menos uma letra maiúscula';
+    }
+    if (!_hasPasswordLowercase(password)) {
+      return 'A senha deve conter pelo menos uma letra minúscula';
+    }
+    if (!_hasPasswordDigit(password)) {
+      return 'A senha deve conter pelo menos um número';
+    }
+    if (!_hasPasswordSpecialCharacter(password)) {
+      return 'A senha deve conter pelo menos um caractere especial';
+    }
+
+    return null;
+  }
+
+  bool _hasMinPasswordLength(String value) => value.length >= 8;
+  bool _hasPasswordUppercase(String value) => RegExp(r'[A-Z]').hasMatch(value);
+  bool _hasPasswordLowercase(String value) => RegExp(r'[a-z]').hasMatch(value);
+  bool _hasPasswordDigit(String value) => RegExp(r'\d').hasMatch(value);
+  bool _hasPasswordSpecialCharacter(String value) =>
+      RegExp(r'[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\;/`~]').hasMatch(value);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -266,19 +314,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     // Senha (limite de 32 caracteres)
                     _SignUpTextField(
                       controller: _passwordController,
+                      focusNode: _passwordFocusNode,
                       label: 'Senha',
                       icon: Icons.lock_outline,
                       obscureText: true,
-                      inputFormatters: [LengthLimitingTextInputFormatter(32)],
-                      validator: (value) {
-                        final requiredError = _requiredField(value, 'senha');
-                        if (requiredError != null) return requiredError;
-                        if (value!.length < 6) {
-                          return 'A senha deve ter no mínimo 6 caracteres';
-                        }
-                        return null;
-                      },
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(32),
+                        FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                      ],
+                      validator: _validatePassword,
                     ),
+                    if (_showPasswordRules) ...[
+                      const SizedBox(height: 12),
+                      _PasswordRequirements(
+                        password: _passwordController.text,
+                        hasMinLength: _hasMinPasswordLength,
+                        hasUppercase: _hasPasswordUppercase,
+                        hasLowercase: _hasPasswordLowercase,
+                        hasDigit: _hasPasswordDigit,
+                        hasSpecialCharacter: _hasPasswordSpecialCharacter,
+                      ),
+                    ],
                     const SizedBox(height: 20),
 
                     // Confirmar senha (limite de 32 caracteres)
@@ -364,6 +420,7 @@ class _SignUpTextField extends StatefulWidget {
     required this.validator,
     this.hintText,
     this.controller,
+    this.focusNode,
     this.keyboardType,
     this.inputFormatters,
     this.obscureText = false,
@@ -373,6 +430,7 @@ class _SignUpTextField extends StatefulWidget {
   final String? hintText;
   final IconData icon;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
@@ -397,6 +455,7 @@ class _SignUpTextFieldState extends State<_SignUpTextField> {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: widget.controller,
+      focusNode: widget.focusNode,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
       obscureText: _isObscured,
@@ -440,3 +499,96 @@ class _SignUpTextFieldState extends State<_SignUpTextField> {
   }
 }
 
+class _PasswordRequirements extends StatelessWidget {
+  const _PasswordRequirements({
+    required this.password,
+    required this.hasMinLength,
+    required this.hasUppercase,
+    required this.hasLowercase,
+    required this.hasDigit,
+    required this.hasSpecialCharacter,
+  });
+
+  static const Color _gold = Color(0xFFE19827);
+
+  final String password;
+  final bool Function(String) hasMinLength;
+  final bool Function(String) hasUppercase;
+  final bool Function(String) hasLowercase;
+  final bool Function(String) hasDigit;
+  final bool Function(String) hasSpecialCharacter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F0F0F),
+        border: Border.all(color: _gold.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Sua senha deve conter:',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _PasswordRequirementItem(
+            text: 'Mínimo de 8 caracteres',
+            isValid: hasMinLength(password),
+          ),
+          _PasswordRequirementItem(
+            text: 'Uma letra maiúscula',
+            isValid: hasUppercase(password),
+          ),
+          _PasswordRequirementItem(
+            text: 'Uma letra minúscula',
+            isValid: hasLowercase(password),
+          ),
+          _PasswordRequirementItem(
+            text: 'Um número',
+            isValid: hasDigit(password),
+          ),
+          _PasswordRequirementItem(
+            text: 'Um caractere especial',
+            isValid: hasSpecialCharacter(password),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PasswordRequirementItem extends StatelessWidget {
+  const _PasswordRequirementItem({required this.text, required this.isValid});
+
+  final String text;
+  final bool isValid;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isValid ? Colors.greenAccent : Colors.white54;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(
+            isValid ? Icons.check_circle_outline : Icons.radio_button_unchecked,
+            color: color,
+            size: 16,
+          ),
+          const SizedBox(width: 8),
+          Text(text, style: TextStyle(color: color, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+}
