@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../model/servico_model.dart';
 import '../services/servico_service.dart';
+import '../services/whatsapp_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 const Color brandYellow = Color(0xFFE19827);
 
@@ -75,19 +77,63 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
         _precoController.text.trim().replaceAll(',', '.'),
       );
       final int tempo = int.parse(_tempoController.text.trim());
+      final String nomeServico = _nomeController.text.trim();
 
       final servico = ServicoModel(
         userId: user.uid,
-        nome: _nomeController.text.trim(),
+        nome: nomeServico,
         descricao: _descricaoController.text.trim(),
         preco: preco,
         tempoMinutos: tempo,
         imagemBase64: _base64Image,
       );
 
+      // 1. Salva o serviço no Firestore usando o seu service existente
       await ServicoService().createServico(servico: servico);
 
+      // ==========================================================
+      // BUSCAR DADOS DE FORMA AUTOMÁTICA (Exemplo via Firestore)
+      // ==========================================================
+      String nomeClienteAutomatico = "Cliente";
+      String telefoneAutomatico =
+          "5517996392288"; // Número padrão/fallback ou do admin
+
+      try {
+        // Tenta buscar o documento do usuário logado na coleção 'users' ou 'clientes'
+        final userDoc = await FirebaseFirestore.instance
+            .collection(
+              'users',
+            ) // Altere para a coleção onde guarda os dados do perfil (ex: 'usuarios', 'clientes')
+            .doc(user.uid)
+            .get();
+
+        if (userDoc.exists && userDoc.data() != null) {
+          final data = userDoc.data()!;
+          // Pega o nome e o telefone salvos no perfil do usuário
+          nomeClienteAutomatico = data['nome'] ?? user.displayName ?? "Cliente";
+          telefoneAutomatico =
+              data['telefone'] ?? data['phone'] ?? "5517996392288";
+        } else {
+          // Se não encontrar o doc, usa o displayName do Firebase Auth se houver
+          nomeClienteAutomatico = user.displayName ?? "Administrador";
+        }
+      } catch (e) {
+        print("Erro ao buscar dados automáticos do usuário: $e");
+      }
+
+      // 2. Dispara a mensagem personalizada do WhatsApp automaticamente
+      await WhatsappService.enviarMensagemPersonalizada(
+        telefone: telefoneAutomatico, // Pego automaticamente
+        nomeCliente: nomeClienteAutomatico, // Pego automaticamente
+        servico: nomeServico,
+      );
+
       if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Serviço cadastrado e WhatsApp enviado com sucesso!'),
+          ),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
