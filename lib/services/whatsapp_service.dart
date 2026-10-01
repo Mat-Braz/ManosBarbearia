@@ -11,6 +11,7 @@ class WhatsappService {
     required String telefone,
     required String nomeCliente,
     required String servico,
+    required double preco,
   }) async {
     try {
       // 1. Limpa o número: remove parênteses, traços, espaços ou símbolos
@@ -24,8 +25,21 @@ class WhatsappService {
       final url = Uri.parse('$baseUrl/message/sendText/$instanceName');
 
       // Mensagem personalizada com variáveis dinâmicas
-      final mensagem =
-          "Olá, $nomeCliente! Agora na ManosBarbearia temos o serviço de $servico. Não perca tempo e agende seu horário!";
+      final mensagem = '''
+      💈 *MANOS BARBEARIA* 💈
+      ----------------------------------
+      ✨ *Novo Serviço Disponível!* ✨
+      
+      Olá, *${nomeCliente}*! 
+      Temos uma novidade incrível para ti no nosso catálogo:
+      
+      📌 *Serviço:* $servico
+      💰 *Valor:* R\$ ${preco.toStringAsFixed(2)}
+      
+      Não perca tempo e garanta já o seu horário! 
+      👉 _Responda a esta mensagem para agendar._
+      ----------------------------------
+      ''';
 
       final response = await http.post(
         url,

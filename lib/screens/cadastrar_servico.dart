@@ -126,6 +126,7 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
         telefone: telefoneAutomatico, // Pego automaticamente
         nomeCliente: nomeClienteAutomatico, // Pego automaticamente
         servico: nomeServico,
+        preco: preco,
       );
 
       if (mounted) {
