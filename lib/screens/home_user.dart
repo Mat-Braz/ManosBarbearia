@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import '../model/servico_model.dart';
 import '../services/servico_service.dart';
 import 'cadastrar_servico.dart';
 import 'editar_servico.dart';
 import 'perfil.dart';
+import '../services/admin_service.dart';
+import 'agendamentos.dart';
 
 const Color brandYellow = Color(0xFFE19827);
 
@@ -21,11 +25,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const HomeView(),
-    const AppointmentsView(),
-    const ProfileScreen(),
-  ];
+  late final Future<bool> _admin = AdminService().isAdmin();
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,30 @@ class _MainScreenState extends State<MainScreen> {
         elevation: 0,
         centerTitle: true,
       ),
-      body: _screens[_currentIndex],
+      body: FutureBuilder<bool>(
+        future: _admin,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text(
+                'Não foi possível verificar seu acesso. Entre novamente.',
+                style: TextStyle(color: Colors.white),
+              ),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: brandYellow),
+            );
+          }
+          final admin = snapshot.data!;
+          return [
+            HomeView(isAdmin: admin),
+            AppointmentsView(isAdmin: admin),
+            ProfileScreen(isAdmin: admin),
+          ][_currentIndex];
+        },
+      ),
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarThemeData(
           backgroundColor: Colors.black,
@@ -93,7 +116,15 @@ class _MainScreenState extends State<MainScreen> {
 }
 
 class HomeView extends StatelessWidget {
-  const HomeView({super.key});
+  const HomeView({
+    super.key,
+    this.isAdmin = false,
+    this.services,
+    this.userName,
+  });
+  final bool isAdmin;
+  final Stream<List<ServicoModel>>? services;
+  final Future<String>? userName;
 
   Future<String> _getUserName() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -148,7 +179,17 @@ class HomeView extends StatelessWidget {
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await ServicoService().deleteServico(servicoId);
+              try {
+                await ServicoService().deleteServico(servicoId);
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Não foi possível excluir o serviço.'),
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('Excluir'),
           ),
@@ -193,7 +234,7 @@ class HomeView extends StatelessWidget {
       return Image.memory(
         bytes,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
+        errorBuilder: (_, _, _) => Container(
           color: Colors.grey[900],
           child: const Center(
             child: Icon(Icons.broken_image, color: Colors.white54, size: 50),
@@ -212,7 +253,9 @@ class HomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
+    final currentUser = services == null
+        ? FirebaseAuth.instance.currentUser
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
@@ -221,7 +264,7 @@ class HomeView extends StatelessWidget {
         children: [
           Center(child: Image.asset('assets/ManosBarbearia.png', height: 260)),
           FutureBuilder<String>(
-            future: _getUserName(),
+            future: userName ?? _getUserName(),
             builder: (context, snapshot) {
               final userName = snapshot.data ?? '...';
               return Center(
@@ -239,41 +282,42 @@ class HomeView extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Botão Cadastrar Serviço
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const CadastrarServicoScreen(),
+          // Gestão exclusiva do administrador.
+          if (isAdmin)
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CadastrarServicoScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.add, color: Colors.black),
+                label: const Text(
+                  'CADASTRAR SERVIÇO',
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                   ),
-                );
-              },
-              icon: const Icon(Icons.add, color: Colors.black),
-              label: const Text(
-                'CADASTRAR SERVIÇO',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
                 ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: brandYellow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: brandYellow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 2,
                 ),
-                elevation: 2,
               ),
             ),
-          ),
           const SizedBox(height: 28),
 
           // Listagem de serviços exclusivos do usuário logado via ServicoService
-          if (currentUser == null)
+          if (currentUser == null && services == null)
             const Center(
               child: Text(
                 'Faça login para gerenciar serviços.',
@@ -282,7 +326,7 @@ class HomeView extends StatelessWidget {
             )
           else
             StreamBuilder<List<ServicoModel>>(
-              stream: ServicoService().streamServicos(currentUser.uid),
+              stream: services ?? ServicoService().streamServicos(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -323,7 +367,7 @@ class HomeView extends StatelessWidget {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: servicos.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
+                  separatorBuilder: (_, _) => const SizedBox(height: 16),
                   itemBuilder: (context, index) {
                     final servico = servicos[index];
 
@@ -381,24 +425,25 @@ class HomeView extends StatelessWidget {
                   child: _buildServiceImage(servico.imagemBase64),
                 ),
               ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: Colors.redAccent,
+              if (isAdmin)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
                     ),
-                    onPressed: onDelete,
-                    tooltip: 'Excluir Serviço',
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.redAccent,
+                      ),
+                      onPressed: onDelete,
+                      tooltip: 'Excluir Serviço',
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -454,7 +499,15 @@ class HomeView extends StatelessWidget {
                       ),
                     ),
                     ElevatedButton.icon(
-                      onPressed: onEdit,
+                      onPressed: isAdmin
+                          ? onEdit
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    BookingScreen(initialService: servico),
+                              ),
+                            ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: brandYellow,
                         foregroundColor: Colors.black,
@@ -467,9 +520,12 @@ class HomeView extends StatelessWidget {
                         ),
                         elevation: 0,
                       ),
-                      icon: const Icon(Icons.edit, size: 16),
-                      label: const Text(
-                        'Editar Serviço',
+                      icon: Icon(
+                        isAdmin ? Icons.edit : Icons.add_shopping_cart,
+                        size: 16,
+                      ),
+                      label: Text(
+                        isAdmin ? 'Editar Serviço' : 'Agendar',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -479,24 +535,6 @@ class HomeView extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class AppointmentsView extends StatelessWidget {
-  const AppointmentsView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Text(
-        'Meus Agendamentos',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w500,
-          color: brandYellow,
-        ),
       ),
     );
   }

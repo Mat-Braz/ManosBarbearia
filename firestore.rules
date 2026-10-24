@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.phone is string
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.phone is string;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /servicos/{id} {
+      allow read: if signedIn();
+      allow create, update: if admin()
+        && request.resource.data.nome is string && request.resource.data.nome.size() > 0
+        && request.resource.data.preco is number && request.resource.data.preco >= 0
+        && request.resource.data.preco <= 100000
+        && request.resource.data.tempoMinutos is int
+        && request.resource.data.tempoMinutos > 0 && request.resource.data.tempoMinutos <= 600;
+      allow delete: if admin();
+    }
+    match /agendamentos/{id} {
+      allow read: if signedIn() && (admin() || resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+    // Reservas, bloqueios, fila e idempotência são escritos somente pelo servidor local.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

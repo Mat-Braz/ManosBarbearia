@@ -43,3 +43,26 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase backend
+servidor-local/node_modules/
+.firebase/
+*-debug.log
+
+# Credenciais locais do WhatsApp
+servidor-local/.env*
+!servidor-local/.env.example
+servidor-local/.secret.local
+
+# Chave privada de administração: somente nesta máquina
+servidor-local/firebase-admin.json
+servidor-local/credentials/
+
+# Configurações privadas e artefatos locais
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules/
+**/firebase-admin*.json
+**/*firebase-adminsdk*.json
+**/*.pem

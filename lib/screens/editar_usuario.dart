@@ -147,14 +147,15 @@ class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: !_isDataLoaded
-          ? const Center(
-              child: CircularProgressIndicator(color: brandYellow),
-            )
+          ? const Center(child: CircularProgressIndicator(color: brandYellow))
           : SafeArea(
               child: Center(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24.0,
+                    vertical: 20.0,
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -221,7 +222,9 @@ class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
                           hintText: 'Nome Completo',
                           inputFormatters: [
                             LengthLimitingTextInputFormatter(50),
-                            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-ZÀ-ÿ\s]')),
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[a-zA-ZÀ-ÿ\s]'),
+                            ),
                           ],
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
@@ -249,8 +252,9 @@ class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
                             if (value == null || value.trim().isEmpty) {
                               return 'Informe seu e-mail';
                             }
-                            final emailRegex =
-                                RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                            final emailRegex = RegExp(
+                              r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                            );
                             if (!emailRegex.hasMatch(value.trim())) {
                               return 'Informe um e-mail válido';
                             }
@@ -265,15 +269,15 @@ class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
                           icon: Icons.phone_outlined,
                           hintText: '(00) 00000-0000',
                           keyboardType: TextInputType.phone,
-                          inputFormatters: [
-                            _phoneMaskFormatter,
-                          ],
+                          inputFormatters: [_phoneMaskFormatter],
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
                               return 'Informe seu telefone';
                             }
-                            final cleanPhone =
-                                value.replaceAll(RegExp(r'[^0-9]'), '');
+                            final cleanPhone = value.replaceAll(
+                              RegExp(r'[^0-9]'),
+                              '',
+                            );
                             if (cleanPhone.length < 10) {
                               return 'Informe o telefone completo com DDD';
                             }
@@ -354,11 +358,7 @@ class _UpdateProfileScreenState extends State<UpdateProfileScreen> {
         color: fieldBgColor,
         borderRadius: BorderRadius.circular(22),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black45,
-            blurRadius: 8,
-            offset: Offset(0, 4),
-          ),
+          BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 4)),
         ],
       ),
       child: TextFormField(

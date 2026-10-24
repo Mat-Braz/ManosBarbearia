@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../model/servico_model.dart';
 import '../services/servico_service.dart';
 
@@ -160,7 +162,7 @@ class _EditarServicoScreenState extends State<EditarServicoScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.7),
+                            color: Colors.black.withValues(alpha: 0.7),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Row(
@@ -212,7 +214,12 @@ class _EditarServicoScreenState extends State<EditarServicoScreen> {
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'Informe o preço';
                   final parsed = double.tryParse(val.replaceAll(',', '.'));
-                  if (parsed == null || parsed <= 0) return 'Preço inválido';
+                  if (parsed == null ||
+                      !parsed.isFinite ||
+                      parsed <= 0 ||
+                      parsed > 100000) {
+                    return 'Preço inválido';
+                  }
                   return null;
                 },
               ),
@@ -225,7 +232,9 @@ class _EditarServicoScreenState extends State<EditarServicoScreen> {
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'Informe a duração';
                   final parsed = int.tryParse(val);
-                  if (parsed == null || parsed <= 0) return 'Duração inválida';
+                  if (parsed == null || parsed <= 0 || parsed > 600) {
+                    return 'Informe entre 1 e 600 minutos';
+                  }
                   return null;
                 },
               ),
@@ -280,7 +289,7 @@ class _EditarServicoScreenState extends State<EditarServicoScreen> {
           child: Image.memory(
             base64Decode(cleanBase64),
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Center(
+            errorBuilder: (_, _, _) => const Center(
               child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
             ),
           ),

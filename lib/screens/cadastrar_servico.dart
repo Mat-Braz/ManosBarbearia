@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../model/servico_model.dart';
 import '../services/servico_service.dart';
-import '../services/whatsapp_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 const Color brandYellow = Color(0xFFE19827);
 
@@ -91,49 +91,9 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
       // 1. Salva o serviço no Firestore usando o seu service existente
       await ServicoService().createServico(servico: servico);
 
-      // ==========================================================
-      // BUSCAR DADOS DE FORMA AUTOMÁTICA (Exemplo via Firestore)
-      // ==========================================================
-      String nomeClienteAutomatico = "Cliente";
-      String telefoneAutomatico =
-          "5517996392288"; // Número padrão/fallback ou do admin
-
-      try {
-        // Tenta buscar o documento do usuário logado na coleção 'users' ou 'clientes'
-        final userDoc = await FirebaseFirestore.instance
-            .collection(
-              'users',
-            ) // Altere para a coleção onde guarda os dados do perfil (ex: 'usuarios', 'clientes')
-            .doc(user.uid)
-            .get();
-
-        if (userDoc.exists && userDoc.data() != null) {
-          final data = userDoc.data()!;
-          // Pega o nome e o telefone salvos no perfil do usuário
-          nomeClienteAutomatico = data['nome'] ?? user.displayName ?? "Cliente";
-          telefoneAutomatico =
-              data['telefone'] ?? data['phone'] ?? "5517996392288";
-        } else {
-          // Se não encontrar o doc, usa o displayName do Firebase Auth se houver
-          nomeClienteAutomatico = user.displayName ?? "Administrador";
-        }
-      } catch (e) {
-        print("Erro ao buscar dados automáticos do usuário: $e");
-      }
-
-      // 2. Dispara a mensagem personalizada do WhatsApp automaticamente
-      await WhatsappService.enviarMensagemPersonalizada(
-        telefone: telefoneAutomatico, // Pego automaticamente
-        nomeCliente: nomeClienteAutomatico, // Pego automaticamente
-        servico: nomeServico,
-        preco: preco,
-      );
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Serviço cadastrado e WhatsApp enviado com sucesso!'),
-          ),
+          const SnackBar(content: Text('Serviço cadastrado com sucesso!')),
         );
         Navigator.pop(context);
       }
@@ -210,7 +170,7 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.7),
+                                  color: Colors.black.withValues(alpha: 0.7),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: const Row(
@@ -293,7 +253,12 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'Informe o preço';
                   final parsed = double.tryParse(val.replaceAll(',', '.'));
-                  if (parsed == null || parsed <= 0) return 'Preço inválido';
+                  if (parsed == null ||
+                      !parsed.isFinite ||
+                      parsed <= 0 ||
+                      parsed > 100000) {
+                    return 'Preço inválido';
+                  }
                   return null;
                 },
               ),
@@ -306,7 +271,9 @@ class _CadastrarServicoScreenState extends State<CadastrarServicoScreen> {
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'Informe a duração';
                   final parsed = int.tryParse(val);
-                  if (parsed == null || parsed <= 0) return 'Duração inválida';
+                  if (parsed == null || parsed <= 0 || parsed > 600) {
+                    return 'Informe entre 1 e 600 minutos';
+                  }
                   return null;
                 },
               ),

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:manosbarbearia/screens/home_user.dart';
+import 'package:manosbarbearia/model/servico_model.dart';
 import 'package:manosbarbearia/screens/login.dart';
 import 'package:manosbarbearia/screens/signup.dart';
 
@@ -39,10 +40,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
 
     expect(find.text('Criar conta'), findsOneWidget);
-    expect(
-      find.text('Preencha todos os campos para criar sua conta'),
-      findsOneWidget,
-    );
+    expect(find.text('Nome completo'), findsOneWidget);
     expect(find.text('Cadastrar'), findsOneWidget);
     expect(find.text('Já possui uma conta? Entrar'), findsOneWidget);
   });
@@ -77,24 +75,46 @@ void main() {
     },
   );
 
-  testWidgets('HomeScreen renders black/gold UI and services in English', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-
-    expect(find.text('Olá,'), findsOneWidget);
-    expect(find.text('Usuário'), findsOneWidget);
-    expect(find.text('Services'), findsOneWidget);
-
-    expect(find.text('Hair Washing'), findsOneWidget);
-    expect(find.text('Classic Shaving'), findsOneWidget);
-    expect(find.text('Hair Care'), findsOneWidget);
-    expect(find.text('Beard Trimming'), findsOneWidget);
-
-    expect(find.byIcon(Icons.menu), findsOneWidget);
-    expect(find.byIcon(Icons.waves), findsOneWidget);
-    expect(find.byIcon(Icons.cut_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.sanitizer_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.face_retouching_natural), findsOneWidget);
-  });
+  for (final admin in [false, true]) {
+    testWidgets('Catálogo ${admin ? 'admin' : 'cliente'} respeita permissões', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomeView(
+              isAdmin: admin,
+              userName: Future.value('João'),
+              services: Stream.value([
+                ServicoModel(
+                  id: 'corte',
+                  userId: 'admin',
+                  nome: 'Corte',
+                  descricao: 'Clássico',
+                  preco: 40,
+                  tempoMinutos: 30,
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('OLÁ, JOÃO'), findsOneWidget);
+      expect(find.text('Corte'), findsOneWidget);
+      expect(
+        find.text('CADASTRAR SERVIÇO'),
+        admin ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byIcon(Icons.delete_outline),
+        admin ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Editar Serviço'),
+        admin ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Agendar'), admin ? findsNothing : findsOneWidget);
+    });
+  }
 }

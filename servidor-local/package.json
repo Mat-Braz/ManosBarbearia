@@ -1,0 +1,23 @@
+{
+  "name": "manos-servidor-local",
+  "private": true,
+  "main": "server.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "admin": "node --env-file-if-exists=.env set-admin.js",
+    "test": "node --test schedule.test.js whatsapp.test.js diagnostico-whatsapp.test.js server.test.js",
+    "test:integration": "node --test emulator.test.js",
+    "diagnostico:whatsapp": "node --env-file-if-exists=.env diagnostico-whatsapp.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.34.1"
+  }
+}

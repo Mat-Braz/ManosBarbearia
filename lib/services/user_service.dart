@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../model/user_model.dart';
 
 class UserService {
@@ -68,6 +69,8 @@ class UserService {
       'updatedAt': DateTime.now(),
     });
   }
+
+  Future<void> signOut() => _firebaseAuth.signOut();
 
   Future<void> deleteAccount() async {
     User? currentUser = _firebaseAuth.currentUser;
