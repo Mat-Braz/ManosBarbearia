@@ -1,70 +1,154 @@
-# Manos Barbearia — demonstração local com Firebase Spark
+# Manos Barbearia
 
-Esta versão mantém o visual preto/dourado, login, cadastro e perfil existentes, catálogo compartilhado e controles exclusivos do administrador. O cliente escolhe serviços, dia e horário; a reserva fica salva no Firestore e aparece na agenda do administrador. Não existe pagamento online.
+Aplicativo Flutter para gerenciamento de uma barbearia, com autenticação, catálogo de serviços, perfil e agendamentos.
 
-**Não é necessário contratar Blaze, cadastrar cartão, publicar Cloud Functions, configurar Secret Manager ou criar túnel HTTPS.** O Firebase fornece Authentication e Firestore no plano Spark, dentro das cotas gratuitas. A lógica de reserva e o envio de WhatsApp executam no seu computador, em um servidor Node.js local.
+O cliente seleciona serviços, escolhe dia e horário e confirma a reserva. O administrador acompanha os agendamentos e recebe um aviso no WhatsApp.
 
-Esta versão substitui as instruções e os ZIPs anteriores. Use a pasta `servidor-local`; não existe mais uma pasta `functions` nesta entrega. `firebase.json` contém somente as regras do Firestore, de modo que o comando de publicação abaixo não cria serviços de computação na nuvem.
+**Não existe pagamento online.** O carrinho representa a seleção dos serviços para o atendimento.
+
+## Tecnologias
+
+- Flutter e Dart.
+- Firebase Authentication.
+- Cloud Firestore no plano Spark.
+- Node.js 22 para o servidor local.
+- Evolution API, PostgreSQL e Redis em containers Docker.
+- Aplicativo Android nativo.
+
+O projeto não depende de Cloud Functions ou do plano Blaze. O uso do Firebase está sujeito às cotas do plano Spark.
+
+## Funcionalidades
+
+### Cliente
+
+- Cadastro e login.
+- Consulta dos serviços disponíveis.
+- Seleção de múltiplos serviços para um atendimento.
+- Visualização do total e da duração.
+- Escolha de data e horário.
+- Consulta e cancelamento de agendamentos futuros.
+- Edição do perfil.
+- Logout.
+
+O cliente não pode cadastrar, editar ou excluir serviços.
+
+### Administrador
+
+- Cadastro, edição e exclusão de serviços.
+- Consulta da agenda completa.
+- Visualização dos dados do cliente e do atendimento.
+- Cancelamento de reservas.
+- Conclusão de atendimentos iniciados.
+- Recebimento de avisos de novos agendamentos pelo WhatsApp.
+- Identificação administrativa no perfil.
+- Logout.
 
 ## Como funciona
 
+O aplicativo autentica o usuário pelo Firebase Authentication e consulta o catálogo e os agendamentos no Firestore.
+
+Para confirmar, cancelar ou concluir uma reserva, o aplicativo acessa o servidor Node.js local. O servidor valida a solicitação e grava as alterações no Firestore.
+
+Ao confirmar uma nova reserva, um aviso entra na fila de WhatsApp. O servidor envia a mensagem pela Evolution API e tenta novamente os avisos pendentes a cada 30 segundos.
+
+Cadastrar serviços não dispara mensagens de WhatsApp. Uma falha no envio da mensagem não cancela a reserva.
+
+## Requisitos
+
+### Computador
+
+- Flutter compatível com o `pubspec.yaml`.
+- Node.js 22 e npm.
+- Docker e Docker Compose.
+- Android SDK, incluindo Command-line Tools e Platform Tools.
+- Licenças do Android SDK aceitas.
+- Acesso à Internet.
+
+O Android Studio e o emulador não são obrigatórios. É possível usar as ferramentas de linha de comando e um celular Android físico.
+
+### Celular
+
+- Android compatível com o aplicativo.
+- Opções do desenvolvedor habilitadas.
+- Depuração USB ativada.
+- Cabo USB com suporte a dados.
+- Acesso à Internet para comunicação com o Firebase.
+
+## Estrutura principal
+
 ```text
-Aplicativo Flutter → servidor local :3030 → Firebase Auth / Firestore (Spark)
-                                           ↓ fila persistida de avisos
-                             servidor local → API Docker :8085 → WhatsApp do admin
+ManosBarbearia/
+├── android/
+│   └── app/
+│       └── google-services.json
+├── assets/
+├── lib/
+│   ├── main.dart
+│   ├── model/
+│   ├── screens/
+│   ├── services/
+│   └── widgets/
+├── servidor-local/
+│   ├── .env
+│   ├── firebase-admin.json
+│   ├── package.json
+│   ├── server.js
+│   ├── worker.js
+│   ├── whatsapp.js
+│   └── diagnostico-whatsapp.js
+├── evolution-api/
+│   ├── .env
+│   └── docker-compose.yml
+├── test/
+├── firebase.json
+├── firestore.rules
+└── pubspec.yaml
 ```
 
-O servidor verifica o token do Firebase Auth, lê preços/durações do catálogo e confirma a reserva em uma transação. Tentativas simultâneas no mesmo intervalo não geram duas reservas. O app consulta o Firestore para mostrar os agendamentos, respeitando as regras por cliente e administrador. O cliente não escreve reservas nem altera serviços diretamente.
+## Configuração inicial
 
-A fila é criada junto com a reserva. Após a confirmação, o servidor tenta enviar a mensagem ao administrador e verifica pendências a cada 30 segundos. Falhar no WhatsApp não desfaz a reserva. Cadastrar ou editar serviços não envia mensagens.
-
-## Preparação única
-
-### 1. Extraia esta versão e abra a pasta certa
-
-Abra no VS Code a pasta interna `ManosBarbearia`, que contém `pubspec.yaml`, `firebase.json`, `lib`, `servidor-local` e `evolution-api`. Os comandos deste guia partem dessa pasta, salvo indicação contrária.
-
-Requisitos: Flutter compatível com `pubspec.yaml`, Node.js **22**, npm e Docker com Docker Compose. Confirme:
-
-```bash
-flutter --version
-node --version
-npm --version
-docker compose version
-```
-
-Se o seu Docker usar o comando antigo `docker-compose`, substitua `docker compose` por `docker-compose` nos exemplos.
-
-### 2. Confira o Firebase Spark já existente
-
-No Console do Firebase, selecione o projeto **manosbarbearia**. Mantenha o plano **Spark**. Em Authentication, o provedor E-mail/senha deve estar habilitado. Em Firestore Database, utilize o banco existente `(default)`, sem apagar usuários ou serviços.
-
-A configuração original do aplicativo já aponta para esse projeto. Não é necessário criar outro projeto nem executar `firebase init`.
-
-### 3. Baixe a chave administrativa para o servidor local
-
-No Console do Firebase:
-
-1. Engrenagem → Configurações do projeto → Contas de serviço.
-2. Seção Firebase Admin SDK → Gerar nova chave privada.
-3. Salve o JSON como **`firebase-admin.json` dentro de `servidor-local`**.
-
-Essa chave serve apenas para o processo local. Ela não deve ser colocada em `assets`, `lib`, Git ou em um ZIP compartilhado. O `.gitignore` já a exclui. Não envie a chave em mensagens.
-
-### 4. Instale e configure
+### Dependências
 
 Na raiz do projeto:
 
 ```bash
 flutter pub get
-cd servidor-local
-npm ci
-cp .env.example .env
 ```
 
-No Windows/PowerShell, substitua o último comando por `Copy-Item .env.example .env`.
+Na pasta `servidor-local`:
 
-O `.env` terá:
+```bash
+npm ci
+```
+
+### Firebase
+
+Utilize o projeto Firebase `manosbarbearia`, com:
+
+- Authentication por e-mail e senha habilitado.
+- Cloud Firestore configurado.
+- Regras do projeto publicadas.
+- Aplicativo Android registrado com o pacote `com.app.manosbarbearia`.
+
+O identificador Android do código deve corresponder exatamente ao pacote cadastrado no Firebase.
+
+O arquivo de configuração Android fica em:
+
+```text
+android/app/google-services.json
+```
+
+A chave administrativa utilizada pelo servidor fica em:
+
+```text
+servidor-local/firebase-admin.json
+```
+
+Esses arquivos têm funções diferentes. A chave administrativa não deve ser incluída no aplicativo Android.
+
+### Servidor local
+
+Configure `servidor-local/.env`:
 
 ```dotenv
 GOOGLE_APPLICATION_CREDENTIALS=./firebase-admin.json
@@ -76,155 +160,318 @@ EVOLUTION_INSTANCE=ManosBarbearia
 ADMIN_WHATSAPP=5517996392288
 ```
 
-O número informado do administrador já é o padrão: **+55 (17) 99639-2288**. O servidor lê a chave `AUTHENTICATION_API_KEY` automaticamente do arquivo `evolution-api/.env` original. A chave não vai para o Flutter. Se necessário, pode substituí-la somente no `.env` local com `EVOLUTION_API_KEY=...`.
+O servidor lê automaticamente `AUTHENTICATION_API_KEY` do arquivo `evolution-api/.env`.
 
-O endereço `http://127.0.0.1:8085` está correto porque o servidor Node executa no computador, e seu Compose publica **8085 da máquina → 8080 do container**. Não use `http://evolution-api:8080` no Node fora do Docker. O `SERVER_URL=http://localhost` do `.env` do Docker não é utilizado como endereço do servidor de agendamentos.
+Se necessário, defina `EVOLUTION_API_KEY` no `.env` do servidor para substituir esse valor.
 
-### 5. Publique somente as regras do Firestore
+Sempre reinicie o servidor após alterar o `.env`.
 
-Ainda em `servidor-local`, execute:
+### Evolution API
 
-```bash
-npx firebase login
-npx firebase deploy --project manosbarbearia --only firestore:rules --config ../firebase.json
+O arquivo `evolution-api/.env` precisa conter a configuração real da API, do PostgreSQL e do Redis.
+
+Não utilize literalmente os textos de exemplo `SUBSTITUA_POR_...`.
+
+Se os volumes Docker já existirem, preserve as senhas utilizadas na instalação original.
+
+O Compose publica:
+
+```text
+Porta 8085 do computador → porta 8080 do container
 ```
 
-Isso publica apenas as regras do banco e funciona no plano Spark. Não execute `deploy --only functions`.
+Abra o gerenciador em:
 
-As regras permitem que usuários autenticados consultem o catálogo, que apenas o administrador altere serviços e que cada cliente veja somente suas reservas. A conta administrativa vê toda a agenda. Escritas de reservas, bloqueios e fila são feitas apenas pelo servidor local.
+```text
+http://localhost:8085/manager/
+```
 
-Se o mesmo banco tiver outras coleções utilizadas por outro aplicativo, integre as regras antes da publicação: a regra final bloqueia acessos não previstos. Se você já havia publicado Cloud Functions de uma versão anterior, este comando não as apaga. A versão atual não as utiliza; funções antigas de WhatsApp devem ser desativadas/excluídas antes do teste para evitar notificações duplicadas.
+Crie ou confira uma instância com:
 
-### 6. Marque a conta existente como administrador
+- Nome: `ManosBarbearia`.
+- Canal: `Baileys`.
+- WhatsApp conectado pelo QR Code.
 
-Em Firebase → Authentication → Usuários, copie o **UID da conta administrativa existente**, não o e-mail. Ainda em `servidor-local`, execute:
+O nome precisa corresponder ao valor de `EVOLUTION_INSTANCE`.
+
+### Administrador
+
+Não existe uma senha administrativa padrão.
+
+No Firebase Authentication, copie o UID da conta existente que será administradora. Dentro de `servidor-local`, execute:
 
 ```bash
 npm run admin -- UID_DA_CONTA_ADMIN
 ```
 
-O script usa a chave JSON e o `.env` local. Não cria outra conta. A mensagem esperada é:
+Depois faça logout e login novamente no aplicativo.
 
-```text
-Permissão atribuída à conta existente. Saia e entre novamente no app.
-```
+A permissão é armazenada no Firebase Auth como custom claim `admin: true`. Ela permanece vinculada à conta ao trocar de computador.
 
-A permissão usa a custom claim `admin: true`, não um campo editável no documento `users`. Não execute esse comando para a conta de cliente usada no teste. Faça logout/login da conta administrativa para atualizar a permissão.
+## Primeira execução no celular por USB
 
-## Como testar — três terminais abertos
+### 1. Iniciar o Docker
 
-### Terminal 1: API Docker
-
-A partir da raiz do projeto:
+Na pasta `evolution-api`:
 
 ```bash
-cd evolution-api
 docker compose up -d
 docker compose ps
 ```
 
-Os containers `evolution_api`, `evolution_postgres` e `evolution_redis` devem estar ativos. No gerenciador da sua Evolution API, confirme que a instância **ManosBarbearia** existe e está conectada ao WhatsApp (faça a leitura do QR Code se necessário). O endereço local é `http://localhost:8085`; a interface do gerenciador depende da versão da sua imagem.
+Confira se os containers estão ativos e a instância do WhatsApp está conectada.
 
-### Terminal 2: servidor de agendamentos e WhatsApp
+### 2. Iniciar o servidor
 
-Abra outro terminal na raiz:
+Na pasta `servidor-local`:
 
 ```bash
-cd servidor-local
 npm start
 ```
 
-Deixe-o aberto. Espere a mensagem:
+Mantenha esse terminal aberto.
+
+Para conferir se o servidor está ativo, abra no computador:
 
 ```text
-Agenda local pronta em http://127.0.0.1:3030 — Firebase Spark.
-WhatsApp: fila local ativa. Mantenha este terminal e a Evolution API abertos.
+http://127.0.0.1:3030/health
 ```
 
-Abra `http://127.0.0.1:3030/health` no navegador. A resposta esperada é:
+Resposta esperada:
 
 ```json
 {"ok":true,"mode":"local-spark"}
 ```
 
-Esse teste confirma que o processo local está aberto; o recebimento do WhatsApp deve ser validado com uma reserva de teste.
+### 3. Conectar o celular
 
-### Terminal 3: aplicativo
+Ative a depuração USB, conecte o cabo e autorize o computador na tela do celular.
+
+Confira a conexão:
+
+```bash
+"$HOME/Android/Sdk/platform-tools/adb" devices -l
+```
+
+O aparelho deve aparecer com o estado `device`.
+
+### 4. Encaminhar a porta pelo USB
+
+Execute:
+
+```bash
+"$HOME/Android/Sdk/platform-tools/adb" reverse tcp:3030 tcp:3030
+```
+
+Esse comando permite que o aplicativo no celular acesse o servidor do computador usando `http://127.0.0.1:3030`.
+
+### 5. Instalar e abrir o aplicativo
+
+Na raiz do projeto:
+
+```bash
+flutter run
+```
+
+Se houver uma lista de dispositivos, selecione o celular Android.
+
+A primeira compilação pode demorar. Ao terminar, o Flutter instalará e abrirá o aplicativo nativo no aparelho.
+
+## Abrir o aplicativo já instalado
+
+Depois da primeira instalação, não é necessário executar `flutter run` a cada uso.
+
+Basta:
+
+1. Iniciar os containers Docker.
+2. Executar `npm start` no servidor local.
+3. Conectar o celular por USB e autorizar a depuração.
+4. Executar o encaminhamento da porta:
+
+```bash
+"$HOME/Android/Sdk/platform-tools/adb" reverse tcp:3030 tcp:3030
+```
+
+5. Abrir o aplicativo pelo ícone no celular.
+
+O encaminhamento pode precisar ser repetido após desconectar o cabo ou reiniciar o aparelho/computador.
+
+Nesta configuração, o USB continua necessário para a comunicação com o servidor.
+
+## Gerar um APK de demonstração
 
 Na raiz:
 
 ```bash
-flutter run -d chrome
+flutter build apk --debug
 ```
 
-O app usa o servidor local automaticamente. Não há URL pública ou endpoint de Cloud Functions para configurar.
+O arquivo será gerado em:
 
-### Roteiro da demonstração
+```text
+build/app/outputs/flutter-apk/app-debug.apk
+```
 
-1. Entre como administrador. Cadastre um serviço com preço e duração válidos. Nenhum WhatsApp deve ser enviado ao cadastrar o serviço.
-2. Saia e entre com uma conta comum. Ela deve enxergar os serviços sem botões para cadastrar, editar ou excluir.
-3. Toque em Agendar, selecione um ou mais serviços, escolha um dia e um horário disponível e confirme. Não há tela de pagamento.
-4. Confira a reserva na aba Agendamentos do cliente.
-5. Saia e entre como administrador: a mesma reserva deve aparecer com cliente, telefone, serviços e horário.
-6. Confira o WhatsApp do administrador **+55 (17) 99639-2288**. O aviso contém os dados da reserva e não uma propaganda de serviço.
-7. Tente reservar o mesmo intervalo com outro cliente: ele deve ficar indisponível.
-8. Cancele uma reserva futura. O horário deve ser liberado. O cancelamento não envia outro aviso de WhatsApp nesta versão.
-9. Para demonstrar tolerância a falha, deixe o servidor Node aberto e pare temporariamente somente `evolution-api`. Faça uma reserva: ela deve continuar aparecendo na agenda. Ao iniciar novamente a API, o aviso pendente é tentado em até cerca de 30 segundos.
+Esse APK é destinado a testes. Não representa uma versão assinada e preparada para publicação na Play Store.
 
-Você pode alternar as contas no mesmo app. Para vê-las simultaneamente, use outro navegador ou perfil separado do navegador; abas do mesmo perfil podem compartilhar a sessão do Firebase.
+Instalar o APK não elimina a dependência do servidor local. Para usar a configuração padrão, mantenha o computador, o servidor e o encaminhamento USB ativos.
 
-## Testar em emulador Android ou celular
+## Utilizar sem cabo, pela rede local
 
-Para a primeira demonstração, prefira Chrome no mesmo computador. Se quiser outro dispositivo, o endereço `127.0.0.1` dele não aponta para seu computador.
+Para o aplicativo Android acessar o servidor pelo Wi-Fi:
 
-- Emulador Android padrão: inicie o Node com `HOST=0.0.0.0` no `.env` local e execute `flutter run --dart-define=AGENDA_API_URL=http://10.0.2.2:3030`.
-- Celular físico na mesma rede: configure `HOST=0.0.0.0`, libere a porta 3030 no firewall local e execute `flutter run --dart-define=AGENDA_API_URL=http://IP_LOCAL_DO_COMPUTADOR:3030`.
+1. Conecte celular e computador à mesma rede.
+2. Altere `HOST=0.0.0.0` no `.env` do servidor.
+3. Reinicie o Node.
+4. Permita a porta 3030 no firewall da rede de teste.
+5. Compile e instale o aplicativo com o IP do computador:
 
-O HTTP local é permitido apenas no manifesto Android de debug para esse teste. A URL da Evolution API continua `http://127.0.0.1:8085` no servidor Node, pois é ele que conversa com o Docker. As credenciais continuam apenas no computador.
+```bash
+flutter run --dart-define=AGENDA_API_URL=http://IP_DO_COMPUTADOR:3030
+```
 
-## Problemas comuns
+Substitua `IP_DO_COMPUTADOR` pelo endereço real.
 
-| Mensagem/situação | O que conferir |
+O endereço é definido durante a compilação. Alterá-lo exige compilar e instalar novamente o aplicativo.
+
+A permissão de HTTP local está configurada para builds Android de debug. Os exemplos desta documentação são para demonstração e testes locais.
+
+## Testar as funcionalidades
+
+1. Entre como administrador.
+2. Confira a identificação administrativa no perfil.
+3. Cadastre um serviço com preço e duração válidos.
+4. Use o botão de logout.
+5. Entre como cliente.
+6. Confira que não existem controles para alterar serviços.
+7. Selecione serviços e confirme uma reserva.
+8. Confira o agendamento na conta do cliente.
+9. Entre como administrador e confira a mesma reserva.
+10. Verifique o aviso no WhatsApp.
+11. Tente reservar o mesmo intervalo com outro cliente.
+12. Cancele uma reserva futura e confira a liberação do horário.
+
+## Diagnóstico do WhatsApp
+
+Dentro de `servidor-local`:
+
+```bash
+npm run diagnostico:whatsapp
+```
+
+O diagnóstico não envia mensagens de teste nem imprime chaves.
+
+Para a instância conectada, o resultado esperado é:
+
+```text
+Conexão da instância: open
+```
+
+| Resultado | Verificação |
 |---|---|
-| Não foi possível conectar ao servidor local | `npm start` aberto; rota `/health` acessível; endereço `AGENDA_API_URL` correto. |
-| Falha ao iniciar servidor | `.env` copiado; `firebase-admin.json` presente e do projeto correto; conexão com a Internet. |
-| EADDRINUSE | Já há outro servidor usando a porta 3030. Encerre o processo antigo ou ajuste `PORT` e a URL do app juntos. |
-| Permission denied ao ler serviços/reservas | Publique `firestore.rules`, confira o projeto e faça logout/login. |
-| Admin sem botões de edição | Execute `npm run admin -- UID` para a conta certa e faça logout/login. |
-| Reserva salva, mas sem WhatsApp | Veja o terminal Node; confira Docker, instância conectada, chave do `.env` e telefone do admin. |
-| API informa que a instância não existe | Confira o nome exato da instância; atualize `EVOLUTION_INSTANCE` e reinicie o Node. |
-| O número conectado à instância também é o destino | A entrega para o próprio número depende da versão/provedor. Se necessário, use uma instância remetente com outro número e mantenha o destinatário admin. |
+| HTTP_401 | Chave da Evolution API incorreta. |
+| HTTP_403 | Chave sem permissão para a instância. |
+| HTTP_404 | Nome da instância ou URL incorreto. |
+| CONNECTION | Docker ou API indisponível na porta 8085. |
+| TIMEOUT | API demorando para responder. |
+| `close` ou `connecting` | Conectar o WhatsApp pelo QR Code. |
+| API_REJECTED | Conferir instância e destinatário. |
+| BAD_RESPONSE | Conferir se a URL aponta para a API correta. |
 
-Não compartilhe o JSON administrativo nem as chaves da API ao enviar um erro para análise.
+Estados dos avisos no Firestore:
 
-## Limites da demonstração
+- `pendente`: aguardando envio ou nova tentativa.
+- `enviando`: processamento em andamento.
+- `enviado`: requisição aceita pela API; não comprova leitura ou entrega.
+- `ignorado`: reserva cancelada ou não encontrada.
 
-Uma agenda, um atendimento por vez; segunda a sábado, 09:00–19:00, horário de Brasília; inícios a cada 15 minutos, até 90 dias de antecedência. A duração total precisa caber no expediente. Sem feriados, intervalos ou múltiplos barbeiros configurados. Para mudar uma reserva, cancele e crie outra.
+Avisos pendentes são recuperados quando o servidor reinicia. Avisos enviados não são reenviados automaticamente.
 
-Para criar/cancelar/concluir reservas, o servidor local precisa estar aberto e conectado ao Firebase. O WhatsApp depende também do Docker e da instância conectada. Mesmo se o servidor for fechado, as reservas já salvas continuam no Firestore e podem ser consultadas pelo app. Ao reiniciar, a fila persistida recupera avisos pendentes. Não há geração automática de avisos para reservas muito antigas, criadas antes desta fila existir.
+Se o remetente e o destinatário forem o mesmo número, confira também a conversa com você mesmo no WhatsApp.
 
-O estado `enviado` em `notificacoesWhatsApp` indica aceitação pela Evolution API, não leitura no telefone. Há proteção contra repetições comuns; uma falha de conexão após a API aceitar a mensagem pode excepcionalmente gerar aviso duplicado em uma nova tentativa. Não edite manualmente `agendaDias`, `agendaPedidos` ou `notificacoesWhatsApp`.
+## Executar em outra máquina
 
-No Spark, respeite as cotas gratuitas de leituras/escritas/armazenamento. A fila usa uma consulta a cada 30 segundos enquanto o servidor está aberto; feche-o depois da demonstração. Não há contratação automática de plano nesta versão.
+Na nova máquina:
+
+1. Instale Flutter, Node.js 22, Docker Compose e Android SDK.
+2. Copie ou clone o projeto.
+3. Configure os arquivos `.env` e a chave administrativa de forma privada.
+4. Execute `flutter pub get` e `npm ci`.
+5. Inicie o Docker.
+6. Confira a instância e conecte o WhatsApp, se necessário.
+7. Inicie o servidor local.
+8. Configure o USB e execute o aplicativo.
+
+As reservas, os serviços e as permissões permanecem no Firebase quando o mesmo projeto é utilizado.
+
+Os volumes do Docker não são transferidos ao copiar apenas a pasta do código. Sem migrar os volumes, pode ser necessário criar a instância e conectar o WhatsApp novamente.
+
+## Regras da agenda
+
+- Um atendimento por vez.
+- Segunda a sábado, das 09:00 às 19:00, horário de Brasília.
+- Inícios a cada 15 minutos.
+- Até 90 dias de antecedência.
+- A duração total deve caber no expediente.
+- Sem configuração de feriados, intervalos ou múltiplos barbeiros.
+- Para alterar o horário, cancele a reserva e faça outra.
 
 ## Verificações de desenvolvimento
 
+Na raiz:
+
 ```bash
 dart format lib test
-flutter test
 flutter analyze
-flutter build web
-cd servidor-local
-npm test
-cd ..
+flutter test
 ```
 
-Testes de regras, concorrência de reservas e fila local com Firestore emulado (exigem Java compatível):
+Na pasta `servidor-local`:
+
+```bash
+npm test
+```
+
+Para testes com Firestore emulado, na raiz:
 
 ```bash
 servidor-local/node_modules/.bin/firebase emulators:exec --project demo-manos --only firestore "cd servidor-local && npm run test:integration"
 ```
 
-Esses testes usam o projeto fictício `demo-manos` e uma Evolution API simulada. Não enviam mensagens reais nem modificam o Firebase de produção. Os erros `PERMISSION_DENIED` dos testes de bloqueio são esperados.
+Os testes emulados utilizam `demo-manos` e respostas simuladas da Evolution API, sem enviar WhatsApp real.
 
-Referências: [planos Firebase](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans), [transações do Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions).
+## Problemas comuns
+
+| Problema | Solução |
+|---|---|
+| Celular não aparece | Ative depuração USB, confira o cabo e autorize o computador. |
+| ADB mostra `unauthorized` | Desbloqueie o celular e aceite a autorização de depuração. |
+| App abre, mas não agenda | Confira `npm start` e repita `adb reverse`. |
+| Admin aparece como cliente | Confira o UID autorizado e faça logout/login. |
+| Reserva salva, mas sem WhatsApp | Confira Docker, instância conectada e diagnóstico. |
+| Firebase não inicializa no Android | Confira o pacote e o `google-services.json` correspondente. |
+| Porta 3030 ocupada | Encerre o servidor antigo antes de iniciar outro. |
+
+## Arquivos privados
+
+Não publique:
+
+- `servidor-local/firebase-admin.json`.
+- Arquivos `.env`.
+- Chaves da Evolution API.
+- Senhas do PostgreSQL e Redis.
+- Chaves privadas de assinatura do aplicativo.
+
+O JSON administrativo pertence somente ao servidor e não deve ser incluído no APK.
+
+## Encerramento
+
+Pressione `Ctrl+C` no terminal do servidor local.
+
+Para parar os containers preservando os volumes:
+
+```bash
+docker compose stop
+```
+
+As reservas permanecem no Firestore. Para processar novos agendamentos e enviar mensagens, o servidor local e a API precisam estar ativos.

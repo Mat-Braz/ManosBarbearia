@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "641035210857",
+    "project_id": "manosbarbearia",
+    "storage_bucket": "manosbarbearia.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:641035210857:android:8206cfb39d11b2b3d492f8",
+        "android_client_info": {
+          "package_name": "com.app.manosbarbearia"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDD0bWjGv1iYXjoyseZzEg7e6u1WBaP50"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
