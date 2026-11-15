@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../model/servico_model.dart';
 import '../services/agendamento_service.dart';
 import '../services/servico_service.dart';
+import 'pagamento_simulado.dart';
 
 const _gold = Color(0xFFE19827);
 String money(num value) =>
@@ -125,7 +126,7 @@ class _BookingScreenState extends State<BookingScreen> {
     await _loadSlots();
   }
 
-  Future<void> _confirm() async {
+  Future<void> _checkout(List<ServicoModel> services) async {
     if (_saving || _minute == null || _total == null || _duration == null) {
       return;
     }
@@ -133,26 +134,42 @@ class _BookingScreenState extends State<BookingScreen> {
       _saving = true;
       _error = null;
     });
-    // Mantida em caso de falha de rede para permitir repetição segura.
-    _requestId ??= _service.newRequestId();
     try {
-      await _service.call('createAppointment', {
-        'serviceIds': _selected.toList(),
-        'day': _day,
-        'minute': _minute,
-        'expectedTotal': _total,
-        'expectedDuration': _duration,
-        'requestId': _requestId,
-      });
-      if (!mounted) return;
+      final confirmed = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => Theme(
+            data: agendaTheme(context),
+            child: PagamentoSimuladoScreen(
+              services: List.unmodifiable(services),
+              appointmentLabel: '${dateLabel(_day)} às ${hour(_minute!)}',
+              total: _total!,
+              duration: _duration!,
+              onConfirm: (method) async {
+                _requestId ??= _service.newRequestId();
+                return _service.call('createAppointment', {
+                  'serviceIds': _selected.toList(),
+                  'day': _day,
+                  'minute': _minute,
+                  'expectedTotal': _total,
+                  'expectedDuration': _duration,
+                  'requestId': _requestId,
+                  'payment': {'simulated': true, 'method': method},
+                });
+              },
+            ),
+          ),
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Agendamento confirmado! Consulte a aba Agendamentos.'),
+          content: Text(
+            'Agendamento confirmado com pagamento simulado. Nenhuma cobrança realizada.',
+          ),
         ),
       );
       Navigator.pop(context);
-    } catch (e) {
-      if (mounted) setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -206,7 +223,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Combine serviços no mesmo atendimento. Pagamento na barbearia.',
+                  'Combine serviços e escolha o horário. Na próxima etapa, simule o pagamento sem cobrança real.',
                 ),
                 if (catalog.isEmpty)
                   const Padding(
@@ -322,7 +339,7 @@ class _BookingScreenState extends State<BookingScreen> {
                           !changed &&
                           _minute != null &&
                           _total != null
-                      ? _confirm
+                      ? () => _checkout(selected)
                       : null,
                   icon: _saving
                       ? const SizedBox(
@@ -332,7 +349,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         )
                       : const Icon(Icons.check),
                   label: Text(
-                    _saving ? 'Confirmando...' : 'Confirmar agendamento',
+                    _saving ? 'Aguarde...' : 'Continuar para pagamento',
                   ),
                 ),
               ],
@@ -506,6 +523,13 @@ class _AppointmentsViewState extends State<AppointmentsView> {
                           Text(
                             '${d['duration']} min • ${money(d['total'] as num)} • $status',
                           ),
+                          if (d['payment'] is Map) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              '${(d['payment'] as Map)['method'] == 'pix' ? 'Pix' : 'Cartão de teste'} • ${(d['payment'] as Map)['status'] == 'cancelado' ? 'Simulação cancelada' : 'Pagamento simulado aprovado'}',
+                              style: const TextStyle(color: _gold),
+                            ),
+                          ],
                           if (active)
                             Wrap(
                               spacing: 8,

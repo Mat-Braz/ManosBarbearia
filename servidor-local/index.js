@@ -1,6 +1,7 @@
 const { ApiError: HttpsError } = require('./errors');
 const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
 const { slots, dayStart } = require('./schedule');
+const { validatePayment, simulatedReceipt } = require('./payment');
 require('./firebase');
 const db = getFirestore();
 const fail = message => { throw new HttpsError('failed-precondition', message); };
@@ -39,6 +40,7 @@ exports.availableSlots = callable(async ({ data }) => {
 });
 exports.createAppointment = callable(async ({ auth, data }) => {
   validateDay(data.day);
+  const paymentMethod = validatePayment(data.payment);
   const ref = db.collection('agendamentos').doc();
   const dayRef = db.collection('agendaDias').doc(data.day);
   // A chave de idempotência evita duplicação se a resposta se perder.
@@ -46,7 +48,13 @@ exports.createAppointment = callable(async ({ auth, data }) => {
   const keyRef = db.collection('agendaPedidos').doc(`${auth.uid}_${data.requestId}`);
   return db.runTransaction(async tx => {
     const key = await tx.get(keyRef);
-    if (key.exists) return { id: key.data().appointmentId };
+    if (key.exists) {
+      const previous = await tx.get(db.collection('agendamentos').doc(key.data().appointmentId));
+      if (!previous.exists || previous.data().status !== 'confirmado') {
+        fail('A reserva desta tentativa já foi cancelada ou concluída. Volte ao carrinho e atualize os horários.');
+      }
+      return { id: key.data().appointmentId, payment: previous.data()?.payment || null };
+    }
     const items = await catalog(tx, data.serviceIds);
     const duration = items.reduce((n, s) => n + s.tempoMinutos, 0);
     const total = items.reduce((n, s) => n + Math.round(s.preco * 100), 0) / 100;
@@ -56,17 +64,18 @@ exports.createAppointment = callable(async ({ auth, data }) => {
     if (!profile.exists) fail('Complete seu perfil antes de agendar.');
     const bookings = day.data()?.bookings || {};
     if (!slots(data.day, duration, bookings).includes(data.minute)) fail('Horário indisponível. Escolha outro horário.');
+    const payment = simulatedReceipt(paymentMethod, total, ref.id);
     bookings[ref.id] = { start: data.minute, end: data.minute + duration };
     tx.set(dayRef, { bookings });
     tx.create(ref, { userId: auth.uid, customerName: profile.data().name || 'Cliente',
       customerPhone: profile.data().phone || '', day: data.day, minute: data.minute,
       startsAt: Timestamp.fromMillis(dayStart(data.day) + data.minute * 60000),
-      items, duration, total, status: 'confirmado', createdAt: FieldValue.serverTimestamp() });
+      items, duration, total, payment, status: 'confirmado', createdAt: FieldValue.serverTimestamp() });
     tx.create(keyRef, { appointmentId: ref.id });
     tx.create(db.collection('notificacoesWhatsApp').doc(ref.id), {
       status: 'pendente', attempts: 0, leaseUntil: 0, createdAt: FieldValue.serverTimestamp(),
     });
-    return { id: ref.id };
+    return { id: ref.id, payment };
   });
 });
 exports.updateAppointment = callable(async ({ auth, data }) => {
@@ -88,7 +97,11 @@ exports.updateAppointment = callable(async ({ auth, data }) => {
     // Atendimento concluído continua ocupando seu intervalo até o término.
     if (data.status === 'cancelado') delete bookings[doc.id];
     tx.set(dayRef, { bookings });
-    tx.update(ref, { status: data.status, updatedAt: FieldValue.serverTimestamp() });
+    const changes = { status: data.status, updatedAt: FieldValue.serverTimestamp() };
+    if (data.status === 'cancelado' && booking.payment?.simulated === true) {
+      changes['payment.status'] = 'cancelado';
+    }
+    tx.update(ref, changes);
     return { ok: true };
   });
 });

@@ -4,7 +4,7 @@ Aplicativo Flutter para gerenciamento de uma barbearia, com autenticação, cat�
 
 O cliente seleciona serviços, escolhe dia e horário e confirma a reserva. O administrador acompanha os agendamentos e recebe um aviso no WhatsApp.
 
-**Não existe pagamento online.** O carrinho representa a seleção dos serviços para o atendimento.
+**O pagamento é apenas uma simulação, sem cobrança real.** O carrinho reúne os serviços e leva à etapa demonstrativa de Pix ou cartão antes da confirmação do agendamento.
 
 ## Tecnologias
 
@@ -53,6 +53,22 @@ Ao confirmar uma nova reserva, um aviso entra na fila de WhatsApp. O servidor en
 
 Cadastrar serviços não dispara mensagens de WhatsApp. Uma falha no envio da mensagem não cancela a reserva.
 
+
+## Pagamento simulado no carrinho
+
+Depois de escolher os serviços, o dia e o horário, toque em **Continuar para pagamento**. A tela mantém o visual preto e dourado e mostra o resumo do atendimento, o valor e duas opções:
+
+- **Pix:** demonstração visual, com imagem ilustrativa de QR Code. Não contém chave ou código Pix válido. Use **Simular pagamento** para continuar.
+- **Cartão:** escolha um cartão fictício. O cartão terminado em **4242** simula aprovação; o terminado em **0002** simula recusa. Não há campos para digitar dados financeiros reais.
+
+A aprovação simulada só mostra o comprovante depois de o servidor confirmar que o horário continua disponível e salvar a reserva. Uma recusa não cria agendamento nem aviso no WhatsApp. Falhas de conexão ou conflitos de horário são exibidos para nova tentativa.
+
+O comprovante mostra uma referência com prefixo `SIM-`. O servidor armazena somente `simulated`, `method`, `status`, `amount` e `reference` no campo `payment` do agendamento, com o valor calculado a partir dos serviços. Não existe integração com banco, adquirente ou processador de pagamentos. A indicação de simulação aparece na agenda do cliente/admin e na mensagem de WhatsApp.
+
+Ao cancelar a reserva, a simulação também é marcada como cancelada. Não há estorno financeiro, pois nenhuma cobrança aconteceu. Reservas anteriores, sem o campo `payment`, continuam aparecendo normalmente.
+
+Para aplicar esta atualização, reinicie o servidor Node e recompile/instale o aplicativo Flutter no celular. O aplicativo e o servidor precisam estar na mesma versão: o novo servidor exige o método simulado ao criar uma reserva. Não é necessário mudar o plano do Firebase, publicar regras ou alterar os arquivos privados.
+
 ## Requisitos
 
 ### Computador
@@ -93,6 +109,7 @@ ManosBarbearia/
 │   ├── firebase-admin.json
 │   ├── package.json
 │   ├── server.js
+│   ├── usb-forward.js
 │   ├── worker.js
 │   ├── whatsapp.js
 │   └── diagnostico-whatsapp.js
@@ -255,15 +272,19 @@ Confira a conexão:
 
 O aparelho deve aparecer com o estado `device`.
 
-### 4. Encaminhar a porta pelo USB
+### 4. Conexão USB automática
 
-Execute:
+Com `npm start` ativo, o servidor verifica os celulares autorizados a cada 5 segundos e configura automaticamente o encaminhamento da porta 3030. Ao reconectar o cabo, o encaminhamento é restaurado sem repetir comandos.
 
-```bash
-"$HOME/Android/Sdk/platform-tools/adb" reverse tcp:3030 tcp:3030
+O aplicativo usa `http://127.0.0.1:3030`; pelo encaminhamento USB, esse endereço chega ao servidor do computador.
+
+O ADB é procurado em `ANDROID_HOME`, `ANDROID_SDK_ROOT`, no caminho padrão Linux `~/Android/Sdk/platform-tools/adb` e no `PATH`. Se estiver em outro local, configure no `.env` do servidor:
+
+```dotenv
+ADB_PATH=/caminho/do/Android/Sdk/platform-tools/adb
 ```
 
-Esse comando permite que o aplicativo no celular acesse o servidor do computador usando `http://127.0.0.1:3030`.
+Para desativar essa automação, use `USB_FORWARD_ENABLED=false`. Após alterar o `.env`, reinicie o servidor.
 
 ### 5. Instalar e abrir o aplicativo
 
@@ -286,15 +307,10 @@ Basta:
 1. Iniciar os containers Docker.
 2. Executar `npm start` no servidor local.
 3. Conectar o celular por USB e autorizar a depuração.
-4. Executar o encaminhamento da porta:
-
-```bash
-"$HOME/Android/Sdk/platform-tools/adb" reverse tcp:3030 tcp:3030
-```
-
+4. Aguardar alguns segundos para o servidor configurar a conexão automaticamente.
 5. Abrir o aplicativo pelo ícone no celular.
 
-O encaminhamento pode precisar ser repetido após desconectar o cabo ou reiniciar o aparelho/computador.
+Não é necessário repetir `adb reverse` manualmente. O servidor precisa estar na versão que inclui `servidor-local/usb-forward.js`.
 
 Nesta configuração, o USB continua necessário para a comunicação com o servidor.
 
@@ -303,7 +319,7 @@ Nesta configuração, o USB continua necessário para a comunicação com o serv
 Na raiz:
 
 ```bash
-flutter build apk --debug
+flutter build apk --debug --dart-define=AGENDA_API_URL=http://127.0.0.1:3030
 ```
 
 O arquivo será gerado em:
@@ -311,6 +327,18 @@ O arquivo será gerado em:
 ```text
 build/app/outputs/flutter-apk/app-debug.apk
 ```
+
+Para instalar ou atualizar pelo USB, execute na raiz do projeto:
+
+```bash
+"$HOME/Android/Sdk/platform-tools/adb" install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Se houver vários aparelhos, informe o identificador listado por `adb devices` usando `adb -s ID_DO_CELULAR install -r ...`.
+
+Após aparecer `Success`, abra o app pelo ícone. Esse método também pode ser usado se `flutter run` apresentar erro ao conectar ao service protocol: a instalação do APK não depende da sessão de depuração do Flutter.
+
+Sempre recompile e reinstale o APK depois de atualizar o código Flutter. Reiniciar apenas o servidor não atualiza o aplicativo instalado. A mensagem **Conclua a simulação de pagamento** ao tentar reservar diretamente pode indicar um APK antigo, anterior à tela de pagamento.
 
 Esse APK é destinado a testes. Não representa uma versão assinada e preparada para publicação na Play Store.
 
@@ -344,12 +372,14 @@ A permissão de HTTP local está configurada para builds Android de debug. Os ex
 4. Use o botão de logout.
 5. Entre como cliente.
 6. Confira que não existem controles para alterar serviços.
-7. Selecione serviços e confirme uma reserva.
-8. Confira o agendamento na conta do cliente.
-9. Entre como administrador e confira a mesma reserva.
-10. Verifique o aviso no WhatsApp.
-11. Tente reservar o mesmo intervalo com outro cliente.
-12. Cancele uma reserva futura e confira a liberação do horário.
+7. Selecione serviços, escolha dia e horário e toque em **Continuar para pagamento**.
+8. Simule Pix ou cartão aprovado (4242), confira o comprovante e conclua.
+9. Confira o agendamento na conta do cliente.
+10. Entre como administrador e confira a mesma reserva.
+11. Verifique o aviso no WhatsApp.
+12. Tente reservar o mesmo intervalo com outro cliente.
+13. Cancele uma reserva futura e confira a liberação do horário.
+14. Em outra tentativa, use o cartão recusado (0002) e confira que nenhuma reserva é criada.
 
 ## Diagnóstico do WhatsApp
 
@@ -446,7 +476,9 @@ Os testes emulados utilizam `demo-manos` e respostas simuladas da Evolution API,
 |---|---|
 | Celular não aparece | Ative depuração USB, confira o cabo e autorize o computador. |
 | ADB mostra `unauthorized` | Desbloqueie o celular e aceite a autorização de depuração. |
-| App abre, mas não agenda | Confira `npm start` e repita `adb reverse`. |
+| App abre, mas não conecta à agenda | Confira `npm start`, depuração USB e autorização; aguarde a conexão automática. Se o ADB não for encontrado, configure `ADB_PATH`. |
+| Exige pagamento antes de mostrar a tela de simulação | Recompile e reinstale o APK atualizado. |
+| Erro de conexão ao service protocol do Flutter | Gere o APK debug e instale com `adb install -r`, conforme instruções acima. |
 | Admin aparece como cliente | Confira o UID autorizado e faça logout/login. |
 | Reserva salva, mas sem WhatsApp | Confira Docker, instância conectada e diagnóstico. |
 | Firebase não inicializa no Android | Confira o pacote e o `google-services.json` correspondente. |
@@ -475,3 +507,9 @@ docker compose stop
 ```
 
 As reservas permanecem no Firestore. Para processar novos agendamentos e enviar mensagens, o servidor local e a API precisam estar ativos.
+
+## Reconexão USB automática
+
+Ao executar `npm start`, `usb-forward.js` verifica o ADB a cada 3 segundos e restaura o encaminhamento da porta 3030 após reconexão ou reinício do aparelho. Autorize a depuração USB no celular. Se o ADB não for encontrado, configure `ADB_PATH=/caminho/para/adb` em `servidor-local/.env` e reinicie o Node. `USB_FORWARD_ENABLED=false` desativa a automação.
+
+Para usar o app já instalado, inicie Docker e Node, conecte o USB e abra o aplicativo. `flutter run` é necessário apenas ao desenvolver ou atualizar o app. A ligação USB não exige a mesma rede Wi-Fi; Firebase e WhatsApp continuam exigindo internet. O APK precisa usar `AGENDA_API_URL=http://127.0.0.1:3030`. Depois de modificar essa URL, recompile e reinstale o APK.

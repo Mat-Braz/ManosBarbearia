@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "admin": "node --env-file-if-exists=.env set-admin.js",
-    "test": "node --test schedule.test.js whatsapp.test.js diagnostico-whatsapp.test.js server.test.js",
+    "test": "node --test usb-forward.test.js payment.test.js schedule.test.js whatsapp.test.js diagnostico-whatsapp.test.js server.test.js",
     "test:integration": "node --test emulator.test.js",
     "diagnostico:whatsapp": "node --env-file-if-exists=.env diagnostico-whatsapp.js"
   },

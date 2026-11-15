@@ -21,7 +21,16 @@ class FakeAgenda extends AgendamentoService {
       };
     }
     booking = data;
-    return {'id': 'reserva'};
+    return {
+      'id': 'reserva',
+      'payment': {
+        'simulated': true,
+        'method': data['payment']['method'],
+        'status': 'aprovado',
+        'amount': 65,
+        'reference': 'SIM-reserva',
+      },
+    };
   }
 }
 
@@ -82,7 +91,7 @@ void main() {
       expect(
         tester
             .widget<ElevatedButton>(
-              find.widgetWithText(ElevatedButton, 'Confirmar agendamento'),
+              find.widgetWithText(ElevatedButton, 'Continuar para pagamento'),
             )
             .onPressed,
         isNull,
@@ -94,8 +103,18 @@ void main() {
       await tester.ensureVisible(find.text('10:00'));
       await tester.tap(find.text('10:00'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Confirmar agendamento'));
-      await tester.tap(find.text('Confirmar agendamento'));
+      await tester.ensureVisible(find.text('Continuar para pagamento'));
+      await tester.tap(find.text('Continuar para pagamento'));
+      await tester.pumpAndSettle();
+      expect(agenda.booking, isNull);
+      await tester.ensureVisible(find.text('Simular pagamento de R\$ 65,00'));
+      await tester.tap(find.text('Simular pagamento de R\$ 65,00'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Agendamento confirmado'), findsOneWidget);
+      expect(agenda.booking?['payment'], {'simulated': true, 'method': 'pix'});
+      await tester.ensureVisible(find.text('Concluir'));
+      await tester.tap(find.text('Concluir'));
       await tester.pumpAndSettle();
       expect(agenda.booking?['serviceIds'], ['corte', 'barba']);
       expect(agenda.booking?['minute'], 600);

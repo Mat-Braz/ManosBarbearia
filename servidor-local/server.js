@@ -59,13 +59,15 @@ async function main() {
   const { startWorker } = require('./worker');
   const worker = startWorker({ db, config: config.whatsapp });
   const server = createServer({ handlers: require('./index'), verifyToken: token => getAuth().verifyIdToken(token), afterCreate: worker.run });
-  server.on('error', error => { worker.stop(); console.error('Não foi possível iniciar o servidor:', error.code); process.exitCode = 1; });
+  let usb;
+  server.on('error', error => { usb?.stop(); worker.stop(); console.error('Não foi possível iniciar o servidor:', error.code); process.exitCode = 1; });
   server.listen(config.port, config.host, () => {
     console.log(`Agenda local pronta em http://${config.host}:${config.port} — Firebase Spark.`);
     console.log('WhatsApp: fila local ativa. Mantenha este terminal e a Evolution API abertos.');
     worker.run();
+    usb = require('./usb-forward').startUsbForward({ port: config.port });
   });
-  const stop = () => { worker.stop(); server.close(() => process.exit(0)); };
+  const stop = () => { usb?.stop(); worker.stop(); server.close(() => process.exit(0)); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
 }
 if (require.main === module) main().catch(error => {

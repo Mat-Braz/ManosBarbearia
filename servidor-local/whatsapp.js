@@ -44,6 +44,7 @@ function messageFor(id, booking) {
     `Horário: ${hour} (Brasília)`,
     'Serviços:', ...booking.items.map(item => `• ${clean(item.nome)}`),
     `Duração: ${booking.duration} minutos`, `Total informativo: R$ ${total}`,
+    ...(booking.payment?.simulated ? [`Pagamento: ${booking.payment.method === 'pix' ? 'Pix' : 'Cartão de teste'} — APROVADO EM SIMULAÇÃO (sem cobrança real)`] : []),
     '', `Reserva: ${id}`, 'Consulte a agenda do aplicativo para ver a situação atual.',
   ].join('\n');
 }

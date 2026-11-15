@@ -45,8 +45,9 @@ test('transações: uma reserva por intervalo, preço do servidor, cancelamento 
   while (date.getUTCDay() === 0) date = new Date(date.getTime() + 86400000);
   const day = date.toISOString().slice(0, 10);
   const request = (uid, requestId, extra = {}) => ({ auth: { uid, token: {} }, data: {
-    day, minute: 600, serviceIds: ['corte'], expectedTotal: 40, expectedDuration: 30, requestId, ...extra,
+    day, minute: 600, serviceIds: ['corte'], expectedTotal: 40, expectedDuration: 30, requestId, payment: { simulated: true, method: 'pix' }, ...extra,
   } });
+  await assert.rejects(handlers.createAppointment(request('cliente', 'missingpayment001', { payment: null })), /Conclua a simulação/);
   await assert.rejects(handlers.createAppointment(request('cliente', 'invalidprice00001', { expectedTotal: 1 })), /preço/);
   const results = await Promise.allSettled([
     handlers.createAppointment(request('cliente', 'concurrentclient01')),
@@ -61,9 +62,15 @@ test('transações: uma reserva por intervalo, preço do servidor, cancelamento 
   assert.equal(original.id, retry.id);
   const saved = (await db.doc(`agendamentos/${original.id}`).get()).data();
   assert.equal(saved.total, 40);
+  assert.equal(saved.payment.simulated, true);
+  assert.equal(saved.payment.amount, 40);
+  assert.equal(saved.payment.reference, 'SIM-' + original.id);
+  assert.equal(retry.payment.reference, saved.payment.reference);
   await assert.rejects(handlers.updateAppointment({ auth: { uid: loser, token: {} }, data: { id: original.id, status: 'cancelado' } }), /Acesso negado/);
   await assert.rejects(handlers.updateAppointment({ auth: { uid: winner, token: {} }, data: { id: original.id, status: 'concluido' } }), /Acesso negado/);
   await handlers.updateAppointment({ auth: { uid: winner, token: {} }, data: { id: original.id, status: 'cancelado' } });
+  assert.equal((await db.doc(`agendamentos/${original.id}`).get()).data().payment.status, 'cancelado');
+  await assert.rejects(handlers.createAppointment(request(winner, key)), /já foi cancelada ou concluída/);
   const available = await handlers.availableSlots({ auth: { uid: loser, token: {} }, data: { day, serviceIds: ['corte'] } });
   assert(available.slots.includes(600));
   await handlers.createAppointment(request(loser, 'aftercancel000001'));
